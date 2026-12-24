@@ -1,0 +1,546 @@
+/* css/style.css — Pixel Climb Mobile (Dikey 9:16 Telefon Arayüzü & Klavye Hizalı Tuş Paneli) */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  background: radial-gradient(circle at top, #141e30 0%, #050811 100%);
+  color: #e7f5ff;
+  font-family: 'Press Start 2P', monospace;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#mobile-shell {
+  width: min(100vw, 440px);
+  height: 100dvh;
+  max-height: 920px;
+  display: flex;
+  flex-direction: column;
+  background: #070b14;
+  border-left: 2px solid rgba(76, 201, 240, 0.35);
+  border-right: 2px solid rgba(76, 201, 240, 0.35);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.85);
+  overflow: hidden;
+}
+
+.mobile-topbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: max(8px, env(safe-area-inset-top)) 10px 8px;
+  background: rgba(13, 27, 42, 0.96);
+  border-bottom: 2px solid #4cc9f0;
+  gap: 8px;
+}
+
+.brand-title {
+  font-size: 10px;
+  color: #80ffdb;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.brand-tag {
+  font-size: 7px;
+  color: #070b14;
+  background: #ffab00;
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+
+.header-controls {
+  display: flex;
+  gap: 6px;
+}
+
+.hud-mini-btn {
+  background: #1b263b;
+  color: #e7f5ff;
+  border: 2px solid #4cc9f0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7px;
+  cursor: pointer;
+}
+
+.hud-mini-btn:active {
+  background: #4cc9f0;
+  color: #070b14;
+}
+
+#game-stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  background: #070b14;
+}
+
+#game-wrapper {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  touch-action: none;
+  background: #0d1b2a;
+}
+
+#game-wrapper.damage-flash {
+  box-shadow: inset 0 0 42px rgba(255, 23, 68, 0.85);
+}
+
+#game-wrapper.fever-active {
+  box-shadow: inset 0 0 36px rgba(255, 61, 0, 0.65);
+}
+
+#gameCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  touch-action: none;
+  image-rendering: pixelated;
+}
+
+#crt-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 5;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255, 255, 255, 0) 0px,
+      rgba(255, 255, 255, 0) 2px,
+      rgba(0, 0, 0, 0.14) 3px,
+      rgba(0, 0, 0, 0.14) 4px
+    ),
+    radial-gradient(circle at center, transparent 62%, rgba(0, 0, 0, 0.42) 100%);
+}
+
+#crt-overlay.crt-off {
+  display: none;
+}
+
+.swipe-hint {
+  position: absolute;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: none;
+  background: rgba(8, 13, 26, 0.62);
+  border: 1px solid rgba(128, 255, 219, 0.45);
+  color: #bae6fd;
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.overlay-screen {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: rgba(8, 13, 26, 0.80);
+  backdrop-filter: blur(3px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 18px 16px;
+  text-align: center;
+}
+
+#splash-overlay {
+  z-index: 20;
+  background: rgba(8, 13, 26, 0.94);
+}
+
+.hidden {
+  display: none !important;
+}
+
+.studio-badge {
+  font-size: 8px;
+  color: #ffd54f;
+  margin-bottom: 12px;
+  letter-spacing: 1.5px;
+}
+
+.game-logo {
+  font-size: 30px;
+  line-height: 1.25;
+  color: #80ffdb;
+  text-shadow: 0 5px 0 #0288d1, 0 0 22px rgba(128, 255, 219, 0.65);
+  margin-bottom: 14px;
+}
+
+.version-pill {
+  font-size: 7.5px;
+  line-height: 1.5;
+  color: #ffab00;
+  background: rgba(255, 171, 0, 0.14);
+  border: 1px solid #ffab00;
+  padding: 6px 10px;
+  border-radius: 999px;
+  margin-bottom: 18px;
+}
+
+.splash-hint {
+  font-family: 'Inter', sans-serif;
+  font-size: 14px;
+  color: #bae6fd;
+  margin-bottom: 22px;
+  max-width: 280px;
+}
+
+.stats-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.stat-badge {
+  background: rgba(27, 38, 59, 0.92);
+  border: 2px solid #415a77;
+  border-radius: 8px;
+  padding: 7px 10px;
+  font-size: 8.5px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.menu-buttons {
+  width: 100%;
+  max-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.menu-btn-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.btn-full {
+  width: 100%;
+}
+
+.arcade-btn {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 10px;
+  padding: 14px 12px;
+  border-radius: 10px;
+  border: 2px solid #80ffdb;
+  background: #1b263b;
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 4px 0 #0d1b2a;
+}
+
+.arcade-btn:active {
+  transform: translateY(2px);
+  box-shadow: 0 2px 0 #0d1b2a;
+}
+
+.arcade-btn.primary {
+  background: #00b4d8;
+  border-color: #90e0ef;
+  color: #040814;
+}
+
+.arcade-btn.accent {
+  background: #ff9e00;
+  border-color: #ffea00;
+  color: #10002b;
+}
+
+.danger-btn {
+  border-color: #ff5252;
+  color: #ff8a80;
+}
+
+.modal-card {
+  width: 100%;
+  max-height: 92%;
+  background: rgba(15, 23, 42, 0.97);
+  border: 2px solid #4cc9f0;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.modal-compact {
+  align-items: center;
+}
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 2px solid #1e293b;
+  padding-bottom: 10px;
+  gap: 8px;
+}
+
+.modal-title {
+  font-size: 11px;
+  color: #ffd54f;
+}
+
+.shop-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.shop-preview-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: #1e293b;
+  border: 2px solid #4cc9f0;
+  border-radius: 10px;
+  padding: 4px 8px;
+}
+
+.shop-preview-label {
+  font-size: 6px;
+  color: #80ffdb;
+  margin-top: 2px;
+}
+
+.shop-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex: 1;
+}
+
+.shop-tab-btn {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 7.5px;
+  padding: 9px 8px;
+  background: #1e293b;
+  color: #94a3b8;
+  border: 2px solid #334155;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.shop-tab-btn.active {
+  background: #38bdf8;
+  color: #0f172a;
+  border-color: #bae6fd;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  text-align: left;
+}
+
+.shop-card {
+  background: #1e293b;
+  border: 2px solid #334155;
+  border-radius: 8px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shop-card.equipped {
+  border-color: #00e676;
+}
+
+.shop-card-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.shop-item-name {
+  font-size: 9px;
+  color: #f8fafc;
+  margin-bottom: 4px;
+}
+
+.shop-item-slot {
+  font-family: 'Inter', sans-serif;
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.shop-item-perk {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: #80ffdb;
+  background: rgba(15, 23, 42, 0.65);
+  padding: 6px 8px;
+  border-radius: 6px;
+}
+
+.shop-action-btn {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 8.5px;
+  padding: 10px;
+  border-radius: 6px;
+  border: none;
+  cursor: pointer;
+  background: #ffd54f;
+  color: #0f172a;
+}
+
+.shop-action-btn.btn-equip {
+  background: #38bdf8;
+  color: #0f172a;
+}
+
+.shop-action-btn.btn-equipped {
+  background: #00e676;
+  color: #052e16;
+}
+
+.shop-message {
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  color: #fde047;
+  min-height: 16px;
+}
+
+.howto-list {
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+  display: grid;
+  gap: 8px;
+  color: #e2e8f0;
+}
+
+.howto-list code {
+  background: rgba(76, 201, 240, 0.16);
+  color: #80ffdb;
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: 'Inter', sans-serif;
+  font-size: 13px;
+  padding: 6px 0;
+  gap: 10px;
+  text-align: left;
+}
+
+.settings-select {
+  background: #1e293b;
+  color: #e7f5ff;
+  border: 2px solid #4cc9f0;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-family: 'Inter', sans-serif;
+  font-size: 12px;
+  max-width: 195px;
+}
+
+/* Alt Klavye Hizasında Başparmak Tuş Paneli */
+.touch-dock {
+  flex: 0 0 auto;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px max(22px, env(safe-area-inset-bottom));
+  background: linear-gradient(180deg, #0b1424 0%, #050a14 100%);
+  border-top: 2px solid #1e3a5f;
+  touch-action: none;
+  gap: 12px;
+}
+
+.dock-group {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dock-key {
+  width: 78px;
+  height: 68px;
+  border-radius: 14px;
+  border: 2px solid #4cc9f0;
+  background: linear-gradient(180deg, #1b2d47 0%, #101c2e 100%);
+  color: #e7f5ff;
+  font-family: 'Press Start 2P', monospace;
+  font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 5px 0 #07101c, 0 0 14px rgba(76, 201, 240, 0.18);
+  touch-action: none;
+  transition: transform 0.06s, background 0.08s;
+}
+
+.dock-key.dock-jump {
+  width: 104px;
+  border-color: #ffea00;
+  background: linear-gradient(180deg, #ff9e00 0%, #e67700 100%);
+  color: #0f172a;
+  box-shadow: 0 5px 0 #663300, 0 0 16px rgba(255, 171, 0, 0.35);
+}
+
+.dock-key:active,
+.dock-key.is-pressed {
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 #07101c;
+  background: linear-gradient(180deg, #4cc9f0 0%, #0096c7 100%);
+  color: #040814;
+}
+
+.dock-key.dock-jump:active,
+.dock-key.dock-jump.is-pressed {
+  box-shadow: 0 2px 0 #663300;
+  background: linear-gradient(180deg, #ffe066 0%, #ffab00 100%);
+}
