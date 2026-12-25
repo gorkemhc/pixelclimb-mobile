@@ -67,6 +67,7 @@ class GameEngine {
     this.camY = 0;
     this.startY = H - 100;
     this.maxHeightMeters = 0;
+    this.nextHeartHeight = 1000;
     this.score = 0;
     this.coinsCollected = 0;
     this.combo = 0;
@@ -170,6 +171,7 @@ class GameEngine {
     this.startY = H - 100;
     this.camY = 0;
     this.maxHeightMeters = 0;
+    this.nextHeartHeight = 1000;
     this.score = 0;
     this.coinsCollected = 0;
     this.combo = 0;
@@ -267,7 +269,7 @@ class GameEngine {
     const menu = document.getElementById('screen-menu');
     if (menu) menu.classList.remove('hidden');
     this.updateMenuBadges();
-    Sfx.startMusic('menu');
+    Sfx.stopMusic();
   }
 
   hideAllModals() {
@@ -582,6 +584,20 @@ class GameEngine {
     if (alt > this.maxHeightMeters) {
       const prevBest = Storage.profile().bestHeight || 0;
       this.maxHeightMeters = alt;
+      if (alt >= this.nextHeartHeight) {
+        this.nextHeartHeight += 1000;
+        if (this.player.health < GAME_CONFIG.maxHealth) {
+          this.player.health = Math.min(GAME_CONFIG.maxHealth, this.player.health + 1);
+          Sfx.powerup();
+          this.floatingTexts.push(new FloatingText(this.player.x + this.player.w / 2, this.player.y, '+1 KALP!', '#ff3b5c'));
+          this.showBanner('+1 KALP!', `${alt}m`, 110);
+          this.haptic([30, 20, 40]);
+        } else {
+          this.coinsCollected += 100;
+          Sfx.powerup();
+          this.floatingTexts.push(new FloatingText(this.player.x + this.player.w / 2, this.player.y, 'CAN TAM! +100', '#facc15'));
+        }
+      }
       if (this.player.hasAuraRingPerk && !this.player.auraShieldActive && this.player.auraRestoreAtHeight !== null && alt >= this.player.auraRestoreAtHeight) {
         this.player.auraShieldActive = true;
         this.player.auraRestoreAtHeight = null;
@@ -656,6 +672,8 @@ class GameEngine {
         this.player.y = p.y - this.player.h;
         this.player.onGround = true;
         this.player.jumpsLeft = 2;
+        this.player.capeUsedThisAir = false;
+        this.player.capeGrapple = null;
         this.player.onIce = p.type === PLAT_ICE;
         p.triggerLandBump();
 
@@ -797,9 +815,11 @@ class GameEngine {
         const stomp = this.player.vy > 0 && this.player.prevY + this.player.h <= e.y + 24;
         if (stomp && e.stunTimer > 0) {
           this.player.vy = GAME_CONFIG.jumpForce * 1.15;
+          this.player.jumpsLeft = 1;
           this.damageBoss(e, 1, 'KAFA VURUŞU -1!');
         } else if (stomp) {
           this.player.vy = GAME_CONFIG.jumpForce * 1.05;
+          this.player.jumpsLeft = 1;
           this.floatingTexts.push(new FloatingText(e.x + e.w / 2, e.y, 'SERSEMLEMESİNİ BEKLE!', '#cbd5e1'));
         } else {
           this.takeDamage('BOSS!');
@@ -807,11 +827,21 @@ class GameEngine {
         return;
       }
 
-      // Normal düşmana üstten basma
+      // Dikenli kırmızı yaratık: üstten basınca da can gider!
+      if (e.type === 'spiky') {
+        this.takeDamage('DİKEN!');
+        this.player.vy = GAME_CONFIG.jumpForce * 0.75;
+        return;
+      }
+
+      // Normal düşmana üstten basma (havada 1 zıplama hakkı yenilenir)
       if (this.player.vy > 0 && this.player.prevY + this.player.h <= e.y + 20) {
         e.dead = true;
         this.enemiesSmashedThisRun++;
         this.player.vy = GAME_CONFIG.jumpForce * 0.96;
+        this.player.onGround = false;
+        this.player.jumpsLeft = 1;
+        this.player.capeUsedThisAir = false;
         this.addScoreAndCombo(GAME_CONFIG.enemyScore, true);
         Sfx.stomp(this.combo);
         this.haptic(25);
@@ -1291,6 +1321,26 @@ class GameEngine {
     bindToggle('set-haptics', 'hapticsEnabled');
     bindToggle('set-crt', 'crtEnabled');
     bindToggle('set-shake', 'shakeEnabled');
+
+    const bindSlider = (id, valId, key, preview = false) => {
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(valId);
+      if (!el) return;
+      el.addEventListener('input', () => {
+        const pct = Math.max(0, Math.min(100, parseInt(el.value, 10) || 0));
+        if (valEl) valEl.textContent = `%${pct}`;
+        const v = pct / 100;
+        Storage.saveSettings({ [key]: v });
+        Sfx.setSettings({ [key]: v });
+      });
+      if (preview) {
+        el.addEventListener('change', () => {
+          if ((parseInt(el.value, 10) || 0) > 0) Sfx.jump(0);
+        });
+      }
+    };
+    bindSlider('set-music-vol', 'val-music-vol', 'musicVol', false);
+    bindSlider('set-sfx-vol', 'val-sfx-vol', 'sfxVol', true);
   }
 
   openSettings() {
@@ -1301,6 +1351,15 @@ class GameEngine {
     setChk('set-haptics', s.hapticsEnabled);
     setChk('set-crt', s.crtEnabled);
     setChk('set-shake', s.shakeEnabled);
+    const setRng = (id, valId, val) => {
+      const pct = Math.round(Math.max(0, Math.min(1, val ?? 0.8)) * 100);
+      const el = document.getElementById(id);
+      const valEl = document.getElementById(valId);
+      if (el) el.value = String(pct);
+      if (valEl) valEl.textContent = `%${pct}`;
+    };
+    setRng('set-music-vol', 'val-music-vol', s.musicVol);
+    setRng('set-sfx-vol', 'val-sfx-vol', s.sfxVol);
     document.getElementById('screen-menu')?.classList.add('hidden');
     document.getElementById('modal-pause')?.classList.add('hidden');
     document.getElementById('modal-settings')?.classList.remove('hidden');

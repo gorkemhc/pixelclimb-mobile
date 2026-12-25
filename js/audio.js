@@ -6,6 +6,8 @@ class SoundSystem {
     this.musicStep = 0;
     this.musicMode = 'menu';
     this.currentBiomeId = 'forest';
+    this.musicFade = 1;
+    this.musicFadeDir = 0;
     this.feverActive = false;
     this.settings = Storage.settings();
   }
@@ -24,10 +26,10 @@ class SoundSystem {
 
   setSettings(s) {
     this.settings = Object.assign(this.settings, s);
-    if (this.settings.muted || (this.settings.musicVol || 0) <= 0.01) {
+    if (this.settings.muted || (this.settings.musicVol || 0) <= 0.01 || this.musicMode !== 'game') {
       this.stopMusic();
     } else if (!this.musicTimer) {
-      this.startMusic(this.musicMode);
+      this.startMusic('game');
     }
   }
 
@@ -39,7 +41,11 @@ class SoundSystem {
   }
 
   setBiomeAndFever(biomeId, feverActive) {
-    this.currentBiomeId = biomeId || 'forest';
+    const nextBiome = biomeId || 'forest';
+    if (nextBiome !== this.currentBiomeId) {
+      this.currentBiomeId = nextBiome;
+      this.musicFade = 0.22; // Yumuşak bölüm geçişi için sesi kıs ve yavaşça geri aç
+    }
     this.feverActive = Boolean(feverActive);
   }
 
@@ -139,14 +145,14 @@ class SoundSystem {
   startMusic(mode = 'menu') {
     this.musicMode = mode;
     this.stopMusic();
-    if (this.settings.muted || (this.settings.musicVol || 0) <= 0.01) return;
+    if (mode !== 'game' || this.settings.muted || (this.settings.musicVol || 0) <= 0.01) return;
 
     const biomePatterns = {
-      forest: { wave: 'triangle', notes: [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 349.23], bass: 130.81 },
-      mountains: { wave: 'square', notes: [220.00, 261.63, 329.63, 440.00, 392.00, 329.63, 246.94, 293.66], bass: 110.00 },
-      snow: { wave: 'sine', notes: [523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 587.33, 698.46], bass: 196.00 },
-      ruins: { wave: 'sawtooth', notes: [196.00, 233.08, 293.66, 392.00, 370.00, 293.66, 233.08, 185.00], bass: 98.00 },
-      space: { wave: 'sine', notes: [146.83, 220.00, 293.66, 440.00, 329.63, 293.66, 220.00, 174.61], bass: 73.42 }
+      forest: { wave: 'triangle', volScale: 1.0, notes: [261.63, 329.63, 392.00, 523.25, 392.00, 329.63, 293.66, 349.23], bass: 130.81 },
+      mountains: { wave: 'triangle', volScale: 0.90, notes: [220.00, 261.63, 329.63, 440.00, 392.00, 329.63, 246.94, 293.66], bass: 110.00 },
+      snow: { wave: 'sine', volScale: 0.95, notes: [523.25, 659.25, 783.99, 1046.50, 783.99, 659.25, 587.33, 698.46], bass: 196.00 },
+      ruins: { wave: 'triangle', volScale: 0.86, notes: [196.00, 233.08, 293.66, 392.00, 370.00, 293.66, 233.08, 185.00], bass: 98.00 },
+      space: { wave: 'sine', volScale: 0.95, notes: [146.83, 220.00, 293.66, 440.00, 329.63, 293.66, 220.00, 174.61], bass: 73.42 }
     };
 
     const playNote = (freq, wave, dur, vol) => {
@@ -155,12 +161,13 @@ class SoundSystem {
       const gain = this.ctx.createGain();
       osc.type = wave;
       osc.frequency.setValueAtTime(freq, now);
-      gain.gain.setValueAtTime(vol, now);
+      gain.gain.setValueAtTime(0.0005, now);
+      gain.gain.linearRampToValueAtTime(Math.max(0.0008, vol), now + 0.028);
       gain.gain.exponentialRampToValueAtTime(0.0008, now + dur);
       osc.connect(gain);
       gain.connect(this.ctx.destination);
       osc.start(now);
-      osc.stop(now + dur + 0.01);
+      osc.stop(now + dur + 0.015);
     };
 
     const tick = () => {
@@ -170,11 +177,15 @@ class SoundSystem {
         const cfg = biomePatterns[this.currentBiomeId] || biomePatterns.forest;
         const note = cfg.notes[this.musicStep % cfg.notes.length];
         const freq = this.feverActive ? note * 1.25 : note;
-        const baseVol = 0.03 * (this.settings.musicVol ?? 0.6);
+        // Bölüm değişiminde sesi yumuşakça geri aç (~6-7 notada tam seviyeye ulaşır)
+        if (this.musicFade < 1) {
+          this.musicFade = Math.min(1, this.musicFade + 0.13);
+        }
+        const baseVol = 0.028 * (this.settings.musicVol ?? 0.6) * (cfg.volScale || 1) * this.musicFade;
         try {
-          playNote(freq, cfg.wave, 0.21, baseVol);
+          playNote(freq, cfg.wave, 0.22, baseVol);
           if (this.musicStep % 2 === 0 && this.musicMode === 'game') {
-            playNote(this.feverActive ? cfg.bass * 1.25 : cfg.bass, 'triangle', 0.28, baseVol * 0.72);
+            playNote(this.feverActive ? cfg.bass * 1.25 : cfg.bass, 'triangle', 0.29, baseVol * 0.68);
           }
         } catch (e) {}
         this.musicStep++;
@@ -187,7 +198,7 @@ class SoundSystem {
   }
 
   pauseMusic() { this.stopMusic(); }
-  resumeMusic() { if (!this.musicTimer) this.startMusic(this.musicMode); }
+  resumeMusic() { if (this.musicMode === 'game' && !this.musicTimer) this.startMusic('game'); }
   stopMusic() {
     if (this.musicTimer) {
       clearTimeout(this.musicTimer);

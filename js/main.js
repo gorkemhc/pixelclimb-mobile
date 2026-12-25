@@ -17,7 +17,7 @@ window.addEventListener('DOMContentLoaded', () => {
       setTimeout(() => splash.classList.add('hidden'), 320);
     }
     if (menu) menu.classList.remove('hidden');
-    try { Sfx.startMusic('menu'); } catch (_) {}
+    try { Sfx.stopMusic(); } catch (_) {}
   };
 
   // Splash dokunma ve otomatik geçişi oyun başlatmadan ÖNCE bağla (mobil güvenliği)

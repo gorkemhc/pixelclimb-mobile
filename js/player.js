@@ -34,6 +34,8 @@ class Player {
     this.jumpBufferTimer = 0;
     this.onIce = false;
     this.wallCling = 0;
+    this.capeGrapple = null;
+    this.capeUsedThisAir = false;
 
     this.health = GAME_CONFIG.maxHealth;
     this.invulnTimer = 0;
@@ -58,16 +60,142 @@ class Player {
       this.jump(false, game);
     } else if (this.jumpsLeft > 0) {
       this.jump(false, game);
+    } else if (game && !this.capeGrapple && !this.capeUsedThisAir && this.jetpackTimer <= 0) {
+      this.triggerCapeGrapple(game);
     } else {
       this.jumpBufferTimer = GAME_CONFIG.jumpBufferFrames;
     }
+  }
+
+  triggerCapeGrapple(game) {
+    const cx = this.x + this.w / 2;
+    const cy = this.y + 14;
+    const platforms = (game && game.platforms) || [];
+    let best = null;
+    let bestDist = Infinity;
+
+    for (let i = 0; i < platforms.length; i++) {
+      const p = platforms[i];
+      if (!p || p.broken) continue;
+      if (typeof PLAT_PHASE !== 'undefined' && p.type === PLAT_PHASE && !p.solid) continue;
+      const dy = (this.y + this.h) - p.y;
+      if (dy < -24 || dy > 115) continue;
+      const edgeX = Math.max(p.x + 10, Math.min(p.x + p.w - 10, cx));
+      const edgeY = p.y + 3;
+      const dist = Math.hypot(edgeX - cx, edgeY - cy);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = { p, edgeX, edgeY, dist };
+      }
+    }
+
+    this.capeUsedThisAir = true;
+    this.wallCling = 0;
+
+    // Yakınsa A2->B2 / A->B veya ortadaysa kenardan sallanma yay animasyonu
+    if (best && best.dist <= 122) {
+      const p = best.p;
+      const pMidX = p.x + p.w / 2;
+      const isCenter = cx >= p.x + 12 && cx <= p.x + p.w - 12;
+      // Taraf belirle: -1 = sol (A2->B2), +1 = sağ (A->B)
+      const side = isCenter
+        ? (cx < pMidX ? -1 : 1)
+        : (cx < pMidX ? -1 : 1);
+
+      const anchorX = side < 0 ? (p.x + 10) : (p.x + p.w - 10);
+      const anchorY = p.y + 3;
+      // Platformun çok az üstünde bırakıp yumuşak düşüşle indir
+      const dropX = side < 0
+        ? Math.min(p.x + p.w - this.w - 4, p.x + 14)
+        : Math.max(p.x + 4, p.x + p.w - this.w - 14);
+      const releaseX = Math.max(4, Math.min(W - this.w - 4, dropX));
+      const releaseY = p.y - this.h - 20;
+
+      // Dışarıdan kavisli kübik Bézier kontrol noktaları (bloğun içinden geçmez, TP hissi yok)
+      const swingOut = isCenter ? (p.w * 0.42 + 44) : 42;
+      const cp1X = side < 0
+        ? Math.max(6, Math.min(this.x, anchorX - this.w / 2) - swingOut)
+        : Math.min(W - this.w - 6, Math.max(this.x, anchorX - this.w / 2) + swingOut);
+      const cp1Y = this.y - 18;
+      const cp2X = side < 0
+        ? Math.max(6, anchorX - this.w - 10)
+        : Math.min(W - this.w - 6, anchorX + 10);
+      const cp2Y = p.y - this.h - 34;
+
+      this.capeGrapple = {
+        mode: 'pull',
+        variant: isCenter ? 'center' : (side < 0 ? 'A2' : 'A'),
+        side,
+        platform: p,
+        platStartX: p.x,
+        platStartY: p.y,
+        anchorBaseX: anchorX,
+        anchorBaseY: anchorY,
+        cp1BaseX: cp1X,
+        cp2BaseX: cp2X,
+        releaseBaseX: releaseX,
+        releaseBaseY: releaseY,
+        targetX: anchorX,
+        targetY: anchorY,
+        startX: this.x,
+        startY: this.y,
+        cp1X, cp1Y,
+        cp2X, cp2Y,
+        releaseX,
+        releaseY,
+        landY: p.y - this.h,
+        tipX: cx,
+        tipY: cy,
+        latchFrames: 9,
+        swingFrames: 24,
+        timer: 33,
+        maxTimer: 33
+      };
+      this.vx *= 0.25;
+      this.vy = -0.6;
+      this.scaleX = 0.86;
+      this.scaleY = 1.18;
+      try { Sfx.playTone(300, 'triangle', 0.14, 0.09, 560); } catch (_) {}
+      game.floatingTexts.push(new FloatingText(anchorX, anchorY - 8, isCenter ? 'SALLANDI!' : 'TUTUNDU!', this.perks.scarfColor || '#38bdf8'));
+      game.haptic(18);
+      return true;
+    }
+
+    // Yakın değilse pelerin uzar ama yetişemez (normal düşüş devam eder)
+    let dirX = this.facing * 0.55;
+    let dirY = -0.84;
+    if (best) {
+      const dx = best.edgeX - cx;
+      const dy = best.edgeY - cy;
+      const len = Math.max(1, Math.hypot(dx, dy));
+      dirX = dx / len;
+      dirY = dy / len;
+    }
+    const reach = 72;
+    this.capeGrapple = {
+      mode: 'miss',
+      targetX: cx + dirX * reach,
+      targetY: cy + dirY * reach,
+      dirX,
+      dirY,
+      reach,
+      tipX: cx,
+      tipY: cy,
+      timer: 20,
+      maxTimer: 20
+    };
+    try { Sfx.playTone(250, 'sine', 0.09, 0.06, 170); } catch (_) {}
+    return false;
   }
 
   jump(isSpring = false, game = null) {
     const combo = game ? game.combo : 0;
     if (isSpring) {
       this.vy = GAME_CONFIG.springForce;
-      this.jumpsLeft = 2;
+      this.onGround = false;
+      this.jumpsLeft = 1;
+      this.capeUsedThisAir = false;
+      this.capeGrapple = null;
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
       this.scaleX = 0.72;
@@ -83,6 +211,8 @@ class Player {
       this.coyoteTimer = 0;
       this.jumpBufferTimer = 0;
       this.jumpsLeft = 1;
+      this.capeUsedThisAir = false;
+      this.capeGrapple = null;
       this.scaleX = 0.8;
       this.scaleY = 1.25;
       Sfx.jump(combo);
@@ -137,6 +267,72 @@ class Player {
 
   update(keys, game) {
     const biome = game ? game.currentBiome : BIOMES[0];
+
+    // Pelerin tutunma / kavisli sallanma animasyonu (A2->B2, A->B ve ortadan sallanma)
+    if (this.capeGrapple && this.capeGrapple.mode === 'pull') {
+      const g = this.capeGrapple;
+      if (this.invulnTimer > 0) this.invulnTimer--;
+      if (this.jetpackTimer > 0) this.jetpackTimer--;
+      if (this.magnetTimer > 0) this.magnetTimer--;
+      // Kayan/hareket eden bloklarda pelerin ucu ve iniş hedefi bloka yapışık hareket eder
+      if (g.platform) {
+        const pdx = g.platform.x - g.platStartX;
+        const pdy = g.platform.y - g.platStartY;
+        g.targetX = g.anchorBaseX + pdx;
+        g.targetY = g.anchorBaseY + pdy;
+        g.cp1X = Math.max(6, Math.min(W - this.w - 6, g.cp1BaseX + pdx));
+        g.cp2X = Math.max(6, Math.min(W - this.w - 6, g.cp2BaseX + pdx));
+        g.releaseX = Math.max(4, Math.min(W - this.w - 4, g.releaseBaseX + pdx));
+        g.releaseY = g.releaseBaseY + pdy;
+        g.landY = g.platform.y - this.h;
+      }
+      g.timer--;
+      const elapsed = g.maxTimer - g.timer;
+      if (elapsed <= g.latchFrames) {
+        // 1. Faz: pelerin kavisli şekilde kenara uzanıp tutunur
+        const t = elapsed / g.latchFrames;
+        const ease = 1 - Math.pow(1 - t, 2);
+        const sx = this.x + this.w / 2;
+        const sy = this.y + 14;
+        g.tipX = sx + (g.targetX - sx) * ease;
+        g.tipY = sy + (g.targetY - sy) * ease;
+        this.scaleX = 0.88;
+        this.scaleY = 1.15;
+        this.angle = -g.side * 0.14 * t;
+      } else {
+        // 2. Faz: kübik Bézier yayı boyunca dışarıdan kavisle bloğun üstüne sallanış
+        const rawT = Math.min(1, (elapsed - g.latchFrames) / g.swingFrames);
+        const t = rawT < 0.5 ? 2 * rawT * rawT : 1 - Math.pow(-2 * rawT + 2, 2) / 2;
+        const u = 1 - t;
+        this.prevY = this.y;
+        this.x = (u * u * u) * g.startX + (3 * u * u * t) * g.cp1X + (3 * u * t * t) * g.cp2X + (t * t * t) * g.releaseX;
+        this.y = (u * u * u) * g.startY + (3 * u * u * t) * g.cp1Y + (3 * u * t * t) * g.cp2Y + (t * t * t) * g.releaseY;
+        g.tipX = g.targetX;
+        g.tipY = g.targetY;
+        this.scaleX = 0.92 + Math.sin(rawT * Math.PI) * 0.1;
+        this.scaleY = 1.1 - Math.sin(rawT * Math.PI) * 0.1;
+        this.angle = g.side * Math.sin(rawT * Math.PI) * 0.24;
+      }
+      this.updateScarf(game ? game.tickCount : 0);
+      if (g.timer <= 0) {
+        // 3. Faz: bloğun hemen üstünde bırak -> hafif yumuşak düşüşle iner
+        this.x = g.releaseX;
+        this.y = g.releaseY;
+        this.prevY = this.y;
+        this.vx = (g.platform && typeof g.platform.vx === 'number' ? g.platform.vx * 0.65 : 0) - g.side * 0.6;
+        this.vy = 1.2;
+        this.angle = 0;
+        this.onGround = false;
+        this.jumpsLeft = 1;
+        this.capeGrapple = null;
+        if (game) {
+          for (let i = 0; i < 6; i++) {
+            game.particles.push(new Particle(g.targetX, g.targetY, (Math.random() - 0.5) * 3, -Math.random() * 1.6, this.perks.scarfColor || '#38bdf8', 4, 14, 'square'));
+          }
+        }
+      }
+      return;
+    }
 
     if (this.invulnTimer > 0) this.invulnTimer--;
     if (this.jetpackTimer > 0) {
@@ -253,6 +449,21 @@ class Player {
     this.angle += (targetAngle - this.angle) * 0.25;
 
     this.updateScarf(game ? game.tickCount : 0);
+
+    if (this.capeGrapple && this.capeGrapple.mode === 'miss') {
+      const g = this.capeGrapple;
+      g.timer--;
+      const elapsed = g.maxTimer - g.timer;
+      const cx = this.x + this.w / 2;
+      const cy = this.y + 14;
+      let ext = 0;
+      if (elapsed <= 6) ext = elapsed / 6;
+      else if (elapsed <= 11) ext = 1;
+      else ext = Math.max(0, 1 - (elapsed - 11) / 7);
+      g.tipX = cx + g.dirX * g.reach * ext;
+      g.tipY = cy + g.dirY * g.reach * ext;
+      if (g.timer <= 0) this.capeGrapple = null;
+    }
 
     if (this.jumpBufferTimer > 0 && (this.onGround || this.coyoteTimer > 0)) {
       this.jump(false, game);
@@ -477,6 +688,31 @@ class Player {
       ctx.stroke();
     }
     ctx.restore();
+
+    // 3. basış pelerin uzatma / kavisli tutunma çizgisi
+    if (this.capeGrapple) {
+      const g = this.capeGrapple;
+      const sx0 = this.x + this.w / 2;
+      const sy0 = sy + 14;
+      const tx = g.tipX;
+      const ty = g.tipY - camY;
+      const midX = (sx0 + tx) * 0.5 + (g.side || this.facing) * (g.mode === 'pull' ? 14 : 6);
+      const midY = (sy0 + ty) * 0.5 + (g.mode === 'pull' ? -12 : 4);
+      ctx.save();
+      ctx.strokeStyle = this.perks.scarfColor || '#ff4757';
+      ctx.lineWidth = g.mode === 'pull' ? 6 : 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(sx0, sy0);
+      ctx.quadraticCurveTo(midX, midY, tx, ty);
+      ctx.stroke();
+      // Uç tutuş düğümü
+      ctx.fillStyle = g.mode === 'pull' ? '#fef08a' : '#e2e8f0';
+      ctx.beginPath();
+      ctx.arc(tx, ty, g.mode === 'pull' ? 4.5 : 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     this.drawSprite(ctx, this.x + this.w / 2, sy + this.h / 2, tick, Boolean(game && game.feverTimer > 0));
 
