@@ -11,6 +11,9 @@ class Player {
     this.charId = prof.selectedChar || 'char_01';
     this.char = characterFor(this.charId);
     this.perks = getCharacterPerks(this.charId, prof.upgrades || {});
+    this.charStyle = (prof.charStyles && prof.charStyles[this.charId]) || { hat: 'default', shirt: 'default' };
+    this.hasAuraRingPerk = (this.char.stage || 1) >= 6;
+    this.auraRingColor = this.char.aura || this.char.crown || '#38bdf8';
   }
 
   reset(x, y) {
@@ -30,14 +33,18 @@ class Player {
     this.coyoteTimer = 0;
     this.jumpBufferTimer = 0;
     this.onIce = false;
+    this.wallCling = 0;
 
     this.health = GAME_CONFIG.maxHealth;
     this.invulnTimer = 0;
     this.jetpackTimer = 0;
     this.magnetTimer = 0;
     this.shield = false;
+    this.auraShieldActive = false;
+    this.auraRestoreAtHeight = null;
 
     this.syncEquipment();
+    if (this.hasAuraRingPerk) this.auraShieldActive = true;
     if (this.perks.startShield) this.shield = true;
 
     this.scarfNodes = [];
@@ -46,8 +53,14 @@ class Player {
     }
   }
 
-  requestJump() {
-    this.jumpBufferTimer = GAME_CONFIG.jumpBufferFrames;
+  requestJump(game = null) {
+    if (this.onGround || this.coyoteTimer > 0) {
+      this.jump(false, game);
+    } else if (this.jumpsLeft > 0) {
+      this.jump(false, game);
+    } else {
+      this.jumpBufferTimer = GAME_CONFIG.jumpBufferFrames;
+    }
   }
 
   jump(isSpring = false, game = null) {
@@ -83,6 +96,11 @@ class Player {
     }
 
     if (this.jumpsLeft > 0) {
+      if (this.wallCling !== 0) {
+        this.vx = -this.wallCling * 5.2;
+        this.facing = -this.wallCling;
+        this.wallCling = 0;
+      }
       this.vy = GAME_CONFIG.jumpForce * 0.94 * (this.perks.jumpMult || 1.0);
       this.jumpsLeft--;
       this.jumpBufferTimer = 0;
@@ -200,8 +218,35 @@ class Player {
 
     if (this.x < -this.w * 0.5) {
       this.x = W - this.w * 0.5;
+      // Pelerini geçtiği taraftaki en yakın duvara kısa mesafede uzat
+      this.scarfNodes.forEach((n, i) => { n.x = W - 4 - i * 16; });
     } else if (this.x > W - this.w * 0.5) {
       this.x = -this.w * 0.5;
+      this.scarfNodes.forEach((n, i) => { n.x = 4 + i * 16; });
+    }
+
+    // Pelerinle duvara tutunma (Wall-Cling / yavaş kayma + duvar zıplaması)
+    this.wallCling = 0;
+    if (!this.onGround && this.jetpackTimer <= 0 && this.vy > 0.4) {
+      if (this.x <= 8 && keys.left) {
+        this.wallCling = -1;
+        this.vy = Math.min(this.vy, 1.95);
+        this.jumpsLeft = Math.max(this.jumpsLeft, 1);
+      } else if (this.x + this.w >= W - 8 && keys.right) {
+        this.wallCling = 1;
+        this.vy = Math.min(this.vy, 1.95);
+        this.jumpsLeft = Math.max(this.jumpsLeft, 1);
+      }
+      if (this.wallCling !== 0 && game && game.tickCount % 5 === 0) {
+        game.particles.push(new Particle(
+          this.wallCling < 0 ? 4 : W - 4,
+          this.y + this.h * 0.5,
+          -this.wallCling * 1.4,
+          -0.6,
+          this.perks.scarfColor || '#ff4757',
+          4, 14, 'square'
+        ));
+      }
     }
 
     const targetAngle = Math.max(-0.22, Math.min(0.22, this.vx * 0.026));
@@ -215,17 +260,22 @@ class Player {
   }
 
   updateScarf(tick = 0) {
-    const anchorX = this.x + this.w / 2 - this.facing * 6;
-    const anchorY = this.y + 18;
+    const anchorX = this.wallCling !== 0
+      ? (this.wallCling < 0 ? 4 : W - 4)
+      : (this.x + this.w / 2 - this.facing * 7);
+    const anchorY = this.y + (this.wallCling !== 0 ? 14 : 19);
     this.scarfNodes[0].x = anchorX;
     this.scarfNodes[0].y = anchorY;
 
     for (let i = 1; i < this.scarfNodes.length; i++) {
       const prev = this.scarfNodes[i - 1];
       const curr = this.scarfNodes[i];
-      const wave = Math.sin(tick * 0.24 + i * 0.9) * 1.8;
-      curr.x += (prev.x - this.facing * 7 - curr.x) * 0.42;
-      curr.y += (prev.y + 3 + wave - this.vy * 0.25 - curr.y) * 0.42;
+      const waveX = Math.sin(tick * 0.22 + i * 0.95) * 3.2;
+      const targetX = prev.x - this.facing * 5.2 + waveX;
+      const targetY = prev.y + 4.8 - Math.max(-3.5, Math.min(3.5, this.vy * 0.14));
+      curr.x += (targetX - curr.x) * 0.28;
+      curr.y += (targetY - curr.y) * 0.34;
+
     }
   }
 
@@ -239,13 +289,13 @@ class Player {
     const hw = this.w / 2;
     const hh = this.h / 2;
 
-    // Enerji aurası (Evrim 4–10 veya Fever)
-    const auraCol = feverActive ? '#ff3d00' : ch.aura;
+    // Fever aurası (sadece Alev Modu aktifken)
+    const auraCol = feverActive ? '#ff3d00' : null;
     if (auraCol) {
       ctx.save();
       ctx.strokeStyle = auraCol;
       ctx.lineWidth = 2.5;
-      ctx.globalAlpha = 0.55 + Math.sin(tick * 0.18) * 0.22;
+      ctx.globalAlpha = 0.28 + Math.sin(tick * 0.18) * 0.10;
       ctx.beginPath();
       ctx.arc(0, 0, 29 + Math.sin(tick * 0.14) * 2.5, tick * 0.05, tick * 0.05 + Math.PI * 1.4);
       ctx.stroke();
@@ -267,9 +317,6 @@ class Player {
       ctx.fillRect(this.facing > 0 ? -hw - 6 : hw + 2, -4, 4, 14);
     }
 
-    // Dış koyu kontur
-    ctx.fillStyle = '#070b14';
-    ctx.fillRect(-hw + 1, -hh + 2, this.w - 2, this.h - 2);
 
     // Uzun palto (Evrim 8–10)
     if (ch.coat) {
@@ -300,8 +347,11 @@ class Player {
       ctx.fillRect(hw - 7, 9, 3, 10);
     }
 
-    // Üst gövde / Hoodie
-    ctx.fillStyle = ch.shirt || '#ff5252';
+    // Üst gövde / Hoodie (karaktere özel tişört rengi)
+    const customShirt = this.charStyle && this.charStyle.shirt && this.charStyle.shirt !== 'default'
+      ? (STYLE_SHIRTS.find((s) => s.id === this.charStyle.shirt) || {}).color
+      : null;
+    ctx.fillStyle = customShirt || ch.shirt || '#ff5252';
     ctx.fillRect(-hw + 3, -8, this.w - 6, 17);
     if (ch.hoodie) {
       ctx.fillStyle = 'rgba(0,0,0,0.32)';
@@ -359,28 +409,49 @@ class Player {
       ctx.fillRect(-hw + 2, -hh + 2, this.w - 4, 2);
     }
 
-    // Taç (Evrim 8–10)
-    if (ch.crown) {
-      ctx.save();
-      ctx.shadowColor = ch.crown;
-      ctx.shadowBlur = 10;
-      ctx.fillStyle = ch.crown;
+    // Karaktere özel şapka / taç
+    const hatSel = (this.charStyle && this.charStyle.hat) || 'default';
+    if (hatSel === 'cap') {
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-hw + 3, -hh - 2, this.w - 6, 7);
+      ctx.fillRect(this.facing > 0 ? -hw + 3 : -hw - 4, -hh + 3, this.w + 2, 3);
+    } else if (hatSel === 'wizard') {
+      ctx.fillStyle = '#7c3aed';
+      ctx.fillRect(-hw + 1, -hh + 2, this.w - 2, 4);
+      ctx.fillRect(-hw + 7, -hh - 7, this.w - 14, 9);
+      ctx.fillRect(-4, -hh - 13, 8, 6);
+    } else if (hatSel === 'crown_gold' || hatSel === 'crown_red' || hatSel === 'crown_purple' || (hatSel === 'default' && ch.crown)) {
+      const cCol = hatSel === 'crown_gold' ? '#ffd700' : (hatSel === 'crown_red' ? '#ff3b5c' : (hatSel === 'crown_purple' ? '#c084fc' : ch.crown));
+      ctx.fillStyle = cCol;
       ctx.fillRect(-10, -hh - 9, 20, 6);
       ctx.fillRect(-10, -hh - 14, 5, 5);
       ctx.fillRect(-2, -hh - 16, 5, 7);
       ctx.fillRect(5, -hh - 14, 5, 5);
-      ctx.restore();
     }
 
     ctx.restore();
+
+    // 5. karakterden sonrası için özel renkli dönen koruma çemberi (700m'de bir yenilenir!)
+    if (this.auraShieldActive) {
+      ctx.save();
+      ctx.strokeStyle = this.auraRingColor || '#38bdf8';
+      ctx.lineWidth = 3;
+      const rot = tick * 0.055;
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, 37, rot + i * ((Math.PI * 2) / 3), rot + i * ((Math.PI * 2) / 3) + 1.35);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
 
     // Kalkan çemberi
     if (this.shield) {
       ctx.save();
       ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 2.6;
+      ctx.lineWidth = 1.8;
       ctx.shadowColor = '#00e5ff';
-      ctx.shadowBlur = 11;
+      ctx.shadowBlur = 3;
       ctx.beginPath();
       ctx.arc(cx, cy, 33 + Math.sin(tick * 0.16) * 2, 0, Math.PI * 2);
       ctx.stroke();
@@ -397,17 +468,14 @@ class Player {
     // Prosedürel atkı
     ctx.save();
     ctx.strokeStyle = this.perks.scarfColor || '#ff4757';
-    ctx.lineWidth = 6;
     ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.beginPath();
-    for (let i = 0; i < this.scarfNodes.length; i++) {
-      const nx = this.scarfNodes[i].x;
-      const ny = this.scarfNodes[i].y - camY;
-      if (i === 0) ctx.moveTo(nx, ny);
-      else ctx.lineTo(nx, ny);
+    for (let i = 1; i < this.scarfNodes.length; i++) {
+      ctx.lineWidth = Math.max(3, 8 - i * 1.1);
+      ctx.beginPath();
+      ctx.moveTo(this.scarfNodes[i - 1].x, this.scarfNodes[i - 1].y - camY);
+      ctx.lineTo(this.scarfNodes[i].x, this.scarfNodes[i].y - camY);
+      ctx.stroke();
     }
-    ctx.stroke();
     ctx.restore();
 
     this.drawSprite(ctx, this.x + this.w / 2, sy + this.h / 2, tick, Boolean(game && game.feverTimer > 0));

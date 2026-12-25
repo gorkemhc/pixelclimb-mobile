@@ -127,21 +127,38 @@ class Platform {
       shadowColor = '#38006b';
     }
 
-    // 2.5D Derinlik gölgesi
+    // 3D Alt kalınlık / perspektif taban yüzeyi
     ctx.fillStyle = shadowColor;
-    ctx.fillRect(sx + 2, sy + 5, this.w, this.h);
+    ctx.fillRect(sx + 3, sy + this.h - 1, this.w - 2, 7);
+    ctx.fillRect(sx + this.w - 3, sy + 4, 5, this.h + 1);
 
-    // Ana gövde
+    // Ana 3D gövde
     ctx.fillStyle = bodyColor;
-    ctx.fillRect(sx, sy + 2, this.w, this.h - 2);
+    ctx.fillRect(sx, sy + 3, this.w, this.h - 2);
 
-    // Üst yüzey şeridi
+    // Gerçekçi piksel tuğla / toprak doku detayları
+    ctx.fillStyle = 'rgba(0,0,0,0.18)';
+    for (let bx = 10; bx < this.w - 10; bx += 22) {
+      ctx.fillRect(sx + bx, sy + 9, 2, 8);
+      ctx.fillRect(sx + bx + 8, sy + 13, 6, 2);
+    }
+    ctx.fillStyle = 'rgba(255,255,255,0.09)';
+    for (let bx = 4; bx < this.w - 12; bx += 22) {
+      ctx.fillRect(sx + bx, sy + 7, 10, 2);
+    }
+
+    // Üst çim / zemin yüzeyi + katmanlı dişler
     ctx.fillStyle = topColor;
     ctx.fillRect(sx, sy, this.w, 6);
+    for (let gx = 4; gx < this.w - 6; gx += 12) {
+      ctx.fillRect(sx + gx, sy + 6, 5, (gx % 24 === 4) ? 3 : 2);
+    }
 
-    // Parlama çizgisi
-    ctx.fillStyle = 'rgba(255,255,255,0.22)';
-    ctx.fillRect(sx + 4, sy + 1, this.w - 8, 2);
+    // Sol üst 3D parlama kenarı
+    ctx.fillStyle = 'rgba(255,255,255,0.34)';
+    ctx.fillRect(sx + 2, sy + 1, this.w - 4, 2);
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.fillRect(sx, sy + 1, 2, this.h - 1);
 
     if (this.type === PLAT_ICE) {
       ctx.fillStyle = '#ffffff';

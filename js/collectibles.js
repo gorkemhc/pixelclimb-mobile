@@ -34,10 +34,7 @@ class Coin {
 
     ctx.save();
     ctx.shadowColor = '#ffd700';
-    ctx.shadowBlur = 9;
-    // Dış koyu kontur
-    ctx.fillStyle = '#1b1000';
-    ctx.fillRect(this.x - rw - 2, sy - 11, (rw + 2) * 2, 22);
+    ctx.shadowBlur = 2;
     // Altın kenar
     ctx.fillStyle = '#f59e0b';
     ctx.fillRect(this.x - rw, sy - 9, rw * 2, 18);
@@ -50,7 +47,7 @@ class Coin {
       ctx.fillRect(this.x - rw + 3, sy - 5, 3, 7);
     }
     // Küçük köşe yıldızı
-    ctx.shadowBlur = 0;
+    ctx.shadowBlur = 2;
     if (Math.sin(this.tick * 2) > 0.35) {
       ctx.fillStyle = '#fff9c4';
       ctx.fillRect(this.x + rw + 2, sy - 12, 2, 6);
@@ -104,19 +101,10 @@ class Gem {
     const x = Math.round(this.x);
     ctx.save();
     ctx.shadowColor = this.glow;
-    ctx.shadowBlur = 12;
-
-    // Koyu piksel kontur (fasetli elmas şekli)
-    ctx.fillStyle = '#070b14';
-    ctx.fillRect(x - 8, sy - 11, 16, 4);
-    ctx.fillRect(x - 12, sy - 8, 24, 7);
-    ctx.fillRect(x - 10, sy - 1, 20, 4);
-    ctx.fillRect(x - 7, sy + 3, 14, 4);
-    ctx.fillRect(x - 4, sy + 7, 8, 4);
-    ctx.fillRect(x - 2, sy + 11, 4, 2);
+    ctx.shadowBlur = 2;
 
     // Ana gövde
-    ctx.fillStyle = this.main || this.color;
+    ctx.fillStyle = this.color;
     ctx.fillRect(x - 7, sy - 9, 14, 3);
     ctx.fillRect(x - 10, sy - 6, 20, 5);
     ctx.fillRect(x - 8, sy - 1, 16, 4);
@@ -135,7 +123,7 @@ class Gem {
     ctx.fillRect(x + 1, sy + 3, 4, 3);
 
     // Kıvılcım noktaları
-    ctx.shadowBlur = 0;
+    ctx.shadowBlur = 2;
     if (Math.sin(this.tick * 2.2) > 0.1) {
       ctx.fillStyle = this.light;
       ctx.fillRect(x + 10, sy - 10, 2, 2);
@@ -167,11 +155,7 @@ class PowerUp {
     ctx.save();
     if (this.type === 'jetpack') {
       ctx.shadowColor = '#ff7043';
-      ctx.shadowBlur = 12;
-      // Koyu kontur
-      ctx.fillStyle = '#070b14';
-      ctx.fillRect(x - 13, sy - 12, 26, 20);
-      ctx.fillRect(x - 15, sy - 8, 30, 12);
+      ctx.shadowBlur = 2;
       // Yan kırmızı tanklar
       ctx.fillStyle = '#ef4444';
       ctx.fillRect(x - 13, sy - 6, 4, 9);
@@ -196,13 +180,7 @@ class PowerUp {
       ctx.fillRect(x + 4, sy + 6, 3, Math.max(2, fl - 3));
     } else if (this.type === 'shield') {
       ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 13;
-      // Kalkan dış kontur
-      ctx.fillStyle = '#070b14';
-      ctx.fillRect(x - 13, sy - 13, 26, 16);
-      ctx.fillRect(x - 10, sy + 3, 20, 6);
-      ctx.fillRect(x - 6, sy + 9, 12, 4);
-      ctx.fillRect(x - 2, sy + 13, 4, 2);
+      ctx.shadowBlur = 2;
       // Beyaz/buz çerçeve
       ctx.fillStyle = '#e0f2fe';
       ctx.fillRect(x - 11, sy - 11, 22, 13);
@@ -219,12 +197,7 @@ class PowerUp {
       ctx.fillRect(x - 7, sy - 7, 3, 7);
     } else if (this.type === 'magnet') {
       ctx.shadowColor = '#ff5252';
-      ctx.shadowBlur = 12;
-      // U-Mıknatıs koyu kontur
-      ctx.fillStyle = '#070b14';
-      ctx.fillRect(x - 13, sy - 12, 9, 19);
-      ctx.fillRect(x + 4, sy - 12, 9, 19);
-      ctx.fillRect(x - 11, sy + 4, 22, 9);
+      ctx.shadowBlur = 2;
       // Kırmızı U gövde
       ctx.fillStyle = '#dc2626';
       ctx.fillRect(x - 11, sy - 5, 5, 11);
@@ -243,12 +216,10 @@ class PowerUp {
       ctx.fillRect(x + 7, sy - 10, 2, 4);
     } else if (this.type === 'spring') {
       ctx.shadowColor = '#fbbf24';
-      ctx.shadowBlur = 11;
+      ctx.shadowBlur = 2;
       // Sarı sarmal yay
       for (let i = 0; i < 4; i++) {
         const ry = sy - 9 + i * 5;
-        ctx.fillStyle = '#070b14';
-        ctx.fillRect(x - 11, ry - 1, 22, 5);
         ctx.fillStyle = i % 2 === 0 ? '#facc15' : '#f59e0b';
         ctx.fillRect(x - 9, ry, 18, 3);
         ctx.fillStyle = '#fef9c3';
@@ -274,9 +245,6 @@ class Crate {
     if (sy < -40 || sy > H + 40) return;
 
     ctx.save();
-    // Dış koyu kontur
-    ctx.fillStyle = '#140c06';
-    ctx.fillRect(this.x - 2, sy - 2, this.w + 4, this.h + 4);
     // Ana ahşap gövde
     ctx.fillStyle = '#92400e';
     ctx.fillRect(this.x, sy, this.w, this.h);
@@ -318,10 +286,7 @@ class Portal {
 
     ctx.save();
     ctx.shadowColor = '#60a5fa';
-    ctx.shadowBlur = 16;
-    // Taş kemer kontur
-    ctx.fillStyle = '#0f172a';
-    ctx.fillRect(x - 22, sy - 24, 44, 48);
+    ctx.shadowBlur = 2;
     ctx.fillStyle = '#64748b';
     ctx.fillRect(x - 20, sy - 22, 40, 44);
     ctx.fillStyle = '#94a3b8';

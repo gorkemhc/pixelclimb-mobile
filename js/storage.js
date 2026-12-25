@@ -20,6 +20,9 @@ const Storage = (() => {
       finalBeaten: false,
       ownedChars: ['char_01'],
       selectedChar: 'char_01',
+      charStyles: {},
+      ownedHats: ['default', 'none'],
+      ownedShirts: ['default'],
       ownedThemes: ['classic'],
       selectedTheme: 'classic',
       upgrades: { jetpack: 0, magnet: 0, crate: 0 },
@@ -65,6 +68,9 @@ const Storage = (() => {
         ownedThemes: Array.isArray(stored.ownedThemes) && stored.ownedThemes.length ? stored.ownedThemes : ['classic'],
         upgrades: Object.assign(def.upgrades, stored.upgrades || {}),
         achievements: Array.isArray(stored.achievements) ? stored.achievements : [],
+        charStyles: stored.charStyles && typeof stored.charStyles === 'object' ? stored.charStyles : {},
+        ownedHats: Array.isArray(stored.ownedHats) && stored.ownedHats.length ? stored.ownedHats : ['default', 'none'],
+        ownedShirts: Array.isArray(stored.ownedShirts) && stored.ownedShirts.length ? stored.ownedShirts : ['default'],
         missions: Array.isArray(stored.missions) && stored.missions.length ? stored.missions : rollMissions()
       });
     } else if (!memoryProfile) {
@@ -173,6 +179,50 @@ const Storage = (() => {
     return memorySettings;
   }
 
+
+  function setCharStyle(charId, patch) {
+    const p = profile();
+    p.charStyles = p.charStyles || {};
+    p.charStyles[charId] = Object.assign({ hat: 'default', shirt: 'default' }, p.charStyles[charId] || {}, patch);
+    saveProfile(p);
+    return p.charStyles[charId];
+  }
+
+
+  function buyHat(hatId, charId) {
+    const p = profile();
+    const hat = STYLE_HATS.find((h) => h.id === hatId);
+    if (!hat) return { ok: false, reason: 'Şapka bulunamadı!' };
+    p.ownedHats = p.ownedHats || ['default', 'none'];
+    if (!p.ownedHats.includes(hatId)) {
+      if ((p.coins || 0) < hat.price) return { ok: false, reason: `Yetersiz jeton! (${hat.price.toLocaleString('tr-TR')})` };
+      p.coins -= hat.price;
+      p.ownedHats.push(hatId);
+      saveProfile(p);
+      setCharStyle(charId, { hat: hatId });
+      return { ok: true, bought: true, item: hat };
+    }
+    setCharStyle(charId, { hat: hatId });
+    return { ok: true, equipped: true, item: hat };
+  }
+
+  function buyShirt(shirtId, charId) {
+    const p = profile();
+    const sh = STYLE_SHIRTS.find((s) => s.id === shirtId);
+    if (!sh) return { ok: false, reason: 'Renk bulunamadı!' };
+    p.ownedShirts = p.ownedShirts || ['default'];
+    if (!p.ownedShirts.includes(shirtId)) {
+      if ((p.coins || 0) < sh.price) return { ok: false, reason: `Yetersiz jeton! (${sh.price.toLocaleString('tr-TR')})` };
+      p.coins -= sh.price;
+      p.ownedShirts.push(shirtId);
+      saveProfile(p);
+      setCharStyle(charId, { shirt: shirtId });
+      return { ok: true, bought: true, item: sh };
+    }
+    setCharStyle(charId, { shirt: shirtId });
+    return { ok: true, equipped: true, item: sh };
+  }
+
   function resetAll() {
     memoryProfile = defaultProfile();
     safeSet(PROFILE_KEY, memoryProfile);
@@ -189,6 +239,9 @@ const Storage = (() => {
     checkAchievements,
     settings,
     saveSettings,
+    setCharStyle,
+    buyHat,
+    buyShirt,
     resetAll
   };
 })();

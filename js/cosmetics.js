@@ -14,16 +14,16 @@ const CHARACTERS = [
 
 const BG_THEMES = [
   { id: 'classic', name: 'Klasik', price: 0, desc: '5 dinamik biyom (Orman → Uzay).', preview: ['#0d2b45', '#547e64'], particle: 'auto' },
-  { id: 'cyber', name: 'Cyber Neon', price: 10000, desc: 'Mor-cyan neon şehir silüeti ve dijital yıldızlar.', preview: ['#09061f', '#00f5d4'], skyTop: '#07041a', skyBottom: '#1c1045', horizonGlow: '#00f5d4', mtnFar: '#120a33', mtnNear: '#1b114d', accent: '#00f5d4', particle: 'neon' },
-  { id: 'sakura', name: 'Sakura Gün Batımı', price: 12000, desc: 'Pembe-turuncu gökyüzü ve süzülen yapraklar.', preview: ['#3b1d4a', '#ff8fab'], skyTop: '#2a163b', skyBottom: '#7a2c53', horizonGlow: '#ff9e7d', mtnFar: '#4c1d45', mtnNear: '#311433', accent: '#ff8fab', particle: 'petal' },
-  { id: 'lava', name: 'Lav & Obsidyen', price: 15000, desc: 'Kızıl volkan dağları ve yükselen köz kıvılcımları.', preview: ['#1f0606', '#ff5722'], skyTop: '#160404', skyBottom: '#420d0d', horizonGlow: '#ff5722', mtnFar: '#2b0909', mtnNear: '#1a0606', accent: '#ff7043', particle: 'ember' },
-  { id: 'cosmic', name: 'Kozmik Altın', price: 20000, desc: 'Lacivert-altın nebula ve parlak takımyıldızlar.', preview: ['#050819', '#ffd700'], skyTop: '#030511', skyBottom: '#121b3d', horizonGlow: '#ffd700', mtnFar: '#0b1026', mtnNear: '#070b1a', accent: '#ffd700', particle: 'goldstar' }
+  { id: 'cyber', name: 'Cyber Neon', price: 10000, desc: 'Mor-cyan neon şehir silüeti ve dijital yıldızlar.', preview: ['#09061f', '#00f5d4'], skyTop: '#07041a', skyBottom: '#1c1045', horizonGlow: '#00f5d4', mtnFar: '#120a33', mtnNear: '#1b114d', accent: '#00f5d4', platTop: '#00f5d4', platBody: '#2b1b5e', platShadow: '#120933', particle: 'neon' },
+  { id: 'sakura', name: 'Sakura Gün Batımı', price: 12000, desc: 'Pembe-turuncu gökyüzü ve süzülen yapraklar.', preview: ['#3b1d4a', '#ff8fab'], skyTop: '#2a163b', skyBottom: '#7a2c53', horizonGlow: '#ff9e7d', mtnFar: '#4c1d45', mtnNear: '#311433', accent: '#ff8fab', platTop: '#ff9ebb', platBody: '#6d3254', platShadow: '#3d192e', particle: 'petal' },
+  { id: 'lava', name: 'Lav & Obsidyen', price: 15000, desc: 'Kızıl volkan dağları ve yükselen köz kıvılcımları.', preview: ['#1f0606', '#ff5722'], skyTop: '#160404', skyBottom: '#420d0d', horizonGlow: '#ff5722', mtnFar: '#2b0909', mtnNear: '#1a0606', accent: '#ff7043', platTop: '#ff7043', platBody: '#4a1c17', platShadow: '#240b09', particle: 'ember' },
+  { id: 'cosmic', name: 'Kozmik Altın', price: 20000, desc: 'Lacivert-altın nebula ve parlak takımyıldızlar.', preview: ['#050819', '#ffd700'], skyTop: '#030511', skyBottom: '#121b3d', horizonGlow: '#ffd700', mtnFar: '#0b1026', mtnNear: '#070b1a', accent: '#ffd700', platTop: '#ffd700', platBody: '#4a2e6b', platShadow: '#231338', particle: 'goldstar' }
 ];
 
 const UPGRADES = [
-  { id: 'jetpack', name: 'Jetpack Süresi', maxLevel: 5, baseCost: 250, costStep: 250, desc: 'Her seviye +0.6 sn uçuş süresi.' },
-  { id: 'magnet', name: 'Mıknatıs Alanı', maxLevel: 5, baseCost: 200, costStep: 200, desc: 'Her seviye +%20 çekim menzili.' },
-  { id: 'crate', name: 'Sandık Altını', maxLevel: 5, baseCost: 300, costStep: 300, desc: 'Her seviye sandıktan +3 ekstra altın.' }
+  { id: 'jetpack', name: 'Jetpack Süresi', maxLevel: 5, baseCost: 1000, costStep: 750, desc: 'Her seviye +0.6 sn uçuş süresi.' },
+  { id: 'magnet', name: 'Mıknatıs Alanı', maxLevel: 5, baseCost: 1000, costStep: 750, desc: 'Her seviye +%20 çekim menzili.' },
+  { id: 'crate', name: 'Sandık Altını', maxLevel: 5, baseCost: 1000, costStep: 750, desc: 'Her seviye sandıktan +3 ekstra altın.' }
 ];
 
 const ACHIEVEMENTS = [
@@ -84,3 +84,24 @@ function rollMissions() {
   }
   return picks;
 }
+
+const STYLE_HATS = [
+  { id: 'default', name: 'Varsayılan', price: 0 },
+  { id: 'none', name: 'Yok', price: 0 },
+  { id: 'cap', name: 'Şapka', price: 350 },
+  { id: 'wizard', name: 'Büyücü', price: 750 },
+  { id: 'crown_gold', name: 'Altın Taç', price: 1500, color: '#ffd700' },
+  { id: 'crown_red', name: 'Kızıl Taç', price: 2000, color: '#ff3b5c' },
+  { id: 'crown_purple', name: 'Mor Taç', price: 2500, color: '#c084fc' }
+];
+
+const STYLE_SHIRTS = [
+  { id: 'default', name: 'Oto', price: 0, color: null },
+  { id: 'red', name: 'Kırmızı', price: 250, color: '#e53935' },
+  { id: 'blue', name: 'Mavi', price: 250, color: '#1e88e5' },
+  { id: 'green', name: 'Yeşil', price: 300, color: '#10b981' },
+  { id: 'purple', name: 'Mor', price: 400, color: '#8b5cf6' },
+  { id: 'gold', name: 'Sarı', price: 400, color: '#f59e0b' },
+  { id: 'cyan', name: 'Cyan', price: 500, color: '#06b6d4' },
+  { id: 'black', name: 'Siyah', price: 600, color: '#111827' }
+];

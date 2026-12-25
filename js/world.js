@@ -31,13 +31,6 @@ class IcicleHazard {
       ctx.textAlign = 'center';
       ctx.fillText('!', this.x, Math.max(24, sy - 6));
     }
-    ctx.fillStyle = '#0f172a';
-    ctx.beginPath();
-    ctx.moveTo(this.x - 9 + shake, sy);
-    ctx.lineTo(this.x + 9 + shake, sy);
-    ctx.lineTo(this.x + shake, sy + 28);
-    ctx.closePath();
-    ctx.fill();
 
     ctx.fillStyle = '#e0f7fa';
     ctx.beginPath();
@@ -53,7 +46,6 @@ class IcicleHazard {
 class WorldRenderer {
   constructor() {
     this.stars = [];
-    this.clouds = [];
     this.ambientSpecks = [];
     this.initLayers();
   }
@@ -65,14 +57,6 @@ class WorldRenderer {
       size: Math.random() < 0.25 ? 3 : (Math.random() < 0.65 ? 2 : 1.5),
       twinkle: Math.random() * 100,
       hue: Math.random() < 0.2 ? '#a5f3fc' : (Math.random() < 0.16 ? '#fde68a' : '#ffffff')
-    }));
-    this.clouds = Array.from({ length: 6 }, (_, i) => ({
-      x: Math.random(),
-      y: 0.08 + i * 0.09,
-      w: 96 + Math.random() * 80,
-      h: 22 + Math.random() * 14,
-      speed: 0.0002 + Math.random() * 0.00035,
-      alpha: 0.08 + Math.random() * 0.09
     }));
     this.ambientSpecks = Array.from({ length: 38 }, () => ({
       x: Math.random(),
@@ -171,57 +155,115 @@ class WorldRenderer {
     }
     ctx.restore();
 
-    // Bulutlar
-    const cloudRgb = th.id === 'sakura' ? '255, 182, 193' : (th.id === 'lava' ? '120, 40, 30' : (th.id === 'cyber' ? '0, 245, 212' : '226, 242, 255'));
-    this.clouds.forEach((c) => {
-      c.x = (c.x + c.speed) % 1.25;
-      const x = (c.x - 0.12) * viewW;
-      const y = ((c.y * viewH - camY * 0.12) % (viewH * 0.65) + viewH * 0.65) % (viewH * 0.65) + 30;
-      ctx.fillStyle = `rgba(${cloudRgb}, ${c.alpha})`;
-      ctx.fillRect(x, y, c.w, c.h);
-      ctx.fillRect(x + c.w * 0.18, y - c.h * 0.45, c.w * 0.56, c.h * 0.5);
-    });
+    // Yumuşak Aurora / Nebula ışığı (arka planı canlandırır)
+    if (th.id === 'classic' && (biome.id === 'forest' || biome.id === 'snow')) {
+      ctx.save();
+      const waveA = elapsed * 0.012;
+      const ag = ctx.createLinearGradient(0, viewH * 0.05, viewW, viewH * 0.3);
+      ag.addColorStop(0, 'rgba(76, 201, 240, 0)');
+      ag.addColorStop(0.5, biome.id === 'snow' ? 'rgba(56, 239, 175, 0.14)' : 'rgba(84, 214, 165, 0.09)');
+      ag.addColorStop(1, 'rgba(76, 201, 240, 0)');
+      ctx.fillStyle = ag;
+      ctx.beginPath();
+      ctx.moveTo(0, viewH * 0.2);
+      for (let ax = 0; ax <= viewW; ax += 60) {
+        ctx.lineTo(ax, viewH * 0.14 + Math.sin(ax * 0.008 + waveA) * 24 + Math.cos(ax * 0.014 - waveA * 0.7) * 12);
+      }
+      ctx.lineTo(viewW, viewH * 0.32);
+      ctx.lineTo(0, viewH * 0.32);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
 
-    // Dağ / Şehir Silüeti (ekran genişliğine %100 uyum sağlar)
-    const farCol = th.id !== 'classic' ? th.mtnFar : (biome.id === 'forest' ? '#13323e' : (biome.id === 'snow' ? '#1e4266' : '#1b1136'));
-    const nearCol = th.id !== 'classic' ? th.mtnNear : (biome.id === 'forest' ? '#0c222a' : (biome.id === 'snow' ? '#132a45' : '#0d091f'));
+    // Doğal, farklı yükseklikte katmanlı sıradağlar
+    const farCol = th.id !== 'classic' ? th.mtnFar : (biome.id === 'forest' ? '#13323e' : (biome.id === 'snow' ? '#1e4266' : (biome.id === 'mountains' ? '#2d1e42' : '#1b1136')));
+    const nearCol = th.id !== 'classic' ? th.mtnNear : (biome.id === 'forest' ? '#0c222a' : (biome.id === 'snow' ? '#132a45' : (biome.id === 'mountains' ? '#1c152b' : '#0d091f')));
 
     const farShift = ((camY * 0.03) % 30 + 30) % 30;
+    const farProfile = [0.66, 0.56, 0.63, 0.50, 0.60, 0.53, 0.64, 0.49, 0.61, 0.57, 0.65];
     ctx.fillStyle = farCol;
     ctx.beginPath();
     ctx.moveTo(0, viewH);
-    const steps = 8;
-    for (let i = 0; i <= steps; i++) {
-      const px = (i / steps) * viewW;
-      const py = viewH * 0.62 + (i % 2 === 0 ? 55 : -25) + farShift * 0.4;
-      ctx.lineTo(px, py);
-    }
+    farProfile.forEach((fy, idx) => {
+      const px = (idx / (farProfile.length - 1)) * viewW;
+      ctx.lineTo(px, viewH * fy + farShift * 0.35);
+    });
     ctx.lineTo(viewW, viewH);
     ctx.closePath();
     ctx.fill();
 
+    // Karlı zirveler (Dağlar, Kar Zirvesi ve Kozmik için ince zirve parıltısı)
+    if (biome.id === 'snow' || biome.id === 'mountains' || th.id === 'lava') {
+      ctx.fillStyle = th.id === 'lava' ? 'rgba(255, 87, 34, 0.32)' : (biome.id === 'snow' ? 'rgba(224, 242, 254, 0.45)' : 'rgba(253, 186, 116, 0.25)');
+      [3, 7].forEach((pi) => {
+        const px = (pi / (farProfile.length - 1)) * viewW;
+        const py = viewH * farProfile[pi] + farShift * 0.35;
+        ctx.beginPath();
+        ctx.moveTo(px, py);
+        ctx.lineTo(px + 28, py + 32);
+        ctx.lineTo(px + 5, py + 24);
+        ctx.lineTo(px - 22, py + 32);
+        ctx.closePath();
+        ctx.fill();
+      });
+    }
+
+    // Ara sis katmanı (derinlik hissi için)
+    const mist = ctx.createLinearGradient(0, viewH * 0.62, 0, viewH);
+    mist.addColorStop(0, 'rgba(255,255,255,0)');
+    mist.addColorStop(1, th.id === 'lava' ? 'rgba(255, 87, 34, 0.16)' : (th.id === 'sakura' ? 'rgba(255, 143, 171, 0.16)' : 'rgba(148, 210, 210, 0.15)'));
+    ctx.fillStyle = mist;
+    ctx.fillRect(0, viewH * 0.62, viewW, viewH * 0.38);
+
+    // Yakın tepe / şehir / çam ağaçları silüeti
     ctx.fillStyle = nearCol;
     if (th.id === 'cyber') {
-      // Cyber Neon şehir gökdelen silüeti
-      const bw = Math.max(34, viewW / 12);
+      const bw = Math.max(36, viewW / 14);
       for (let bx = 0; bx < viewW + bw; bx += bw) {
-        const bh = 90 + ((Math.sin(bx * 0.13) + 1) * 85);
+        const bh = 95 + ((Math.sin(bx * 0.17) + 1) * 90);
         ctx.fillRect(bx, viewH - bh, bw - 6, bh);
-        ctx.fillStyle = '#00f5d422';
-        ctx.fillRect(bx + 6, viewH - bh + 12, 4, bh - 24);
+        ctx.fillStyle = 'rgba(0, 245, 212, 0.16)';
+        ctx.fillRect(bx + 7, viewH - bh + 14, 4, bh - 28);
+        ctx.fillRect(bx + bw - 16, viewH - bh + 22, 3, bh - 42);
         ctx.fillStyle = nearCol;
       }
     } else {
+      const nearProfile = [0.78, 0.72, 0.76, 0.69, 0.77, 0.71, 0.79, 0.73, 0.78];
       ctx.beginPath();
       ctx.moveTo(0, viewH);
-      for (let i = 0; i <= steps; i++) {
-        const px = (i / steps) * viewW;
-        const py = viewH * 0.74 + (i % 2 === 0 ? 25 : -18);
-        ctx.lineTo(px, py);
-      }
+      nearProfile.forEach((ny, idx) => {
+        const px = (idx / (nearProfile.length - 1)) * viewW;
+        ctx.lineTo(px, viewH * ny);
+      });
       ctx.lineTo(viewW, viewH);
       ctx.closePath();
       ctx.fill();
+
+      // Çam ağaçları silüeti (image_e47076.png atmosferi!)
+      const treeSpacing = 88;
+      for (let tx = 36; tx < viewW; tx += treeSpacing) {
+        const jitter = Math.sin(tx * 0.11) * 14;
+        const baseX = tx + jitter;
+        const normX = baseX / viewW;
+        const seg = Math.min(nearProfile.length - 2, Math.floor(normX * (nearProfile.length - 1)));
+        const t = normX * (nearProfile.length - 1) - seg;
+        const groundY = viewH * (nearProfile[seg] + (nearProfile[seg + 1] - nearProfile[seg]) * t);
+        const thH = 42 + ((Math.abs(Math.sin(tx * 0.23)) * 28));
+        ctx.fillStyle = nearCol;
+        ctx.beginPath();
+        ctx.moveTo(baseX, groundY - thH);
+        ctx.lineTo(baseX - thH * 0.36, groundY + 4);
+        ctx.lineTo(baseX + thH * 0.36, groundY + 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.beginPath();
+        ctx.moveTo(baseX, groundY - thH * 0.62);
+        ctx.lineTo(baseX - thH * 0.46, groundY + 12);
+        ctx.lineTo(baseX + thH * 0.46, groundY + 12);
+        ctx.closePath();
+        ctx.fill();
+      }
     }
 
     // Atmosfer & Tema Partikülleri
@@ -256,14 +298,43 @@ class WorldRenderer {
         ctx.fillStyle = 'rgba(240, 249, 255, 0.78)';
         ctx.fillRect(px + Math.sin(sp.phase) * 4, py, sp.size * 0.8, sp.size * 0.8);
       } else if (biome.id === 'forest') {
-        const pulse = 0.35 + 0.65 * Math.abs(Math.sin(sp.phase));
-        ctx.fillStyle = `rgba(185, 246, 202, ${0.8 * pulse})`;
-        ctx.fillRect(px, py, 3, 3);
+        const pulse = 0.4 + 0.6 * Math.abs(Math.sin(sp.phase));
+        const fx = px + Math.sin(sp.phase) * 5;
+        ctx.fillStyle = `rgba(185, 246, 202, ${0.22 * pulse})`;
+        ctx.beginPath();
+        ctx.arc(fx, py, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = `rgba(217, 255, 196, ${0.9 * pulse})`;
+        ctx.fillRect(fx - 1.5, py - 1.5, 3, 3);
       } else {
         ctx.fillStyle = biome.accent || '#e0aaff';
         ctx.fillRect(px, py, 2.5, 2.5);
       }
     });
+    ctx.restore();
+  }
+
+  drawSideWalls(ctx, camY, accentColor = '#38bdf8') {
+    const wallW = 10;
+    const brickH = 34;
+    const offset = ((camY * 0.85) % brickH + brickH) % brickH;
+    ctx.save();
+    // Sol & Sağ kenar duvarlar (geçiş aktif, görsel sınır)
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.55)';
+    ctx.fillRect(0, 0, wallW, H);
+    ctx.fillRect(W - wallW, 0, wallW, H);
+
+    ctx.fillStyle = accentColor;
+    ctx.globalAlpha = 0.35;
+    ctx.fillRect(wallW - 2, 0, 2, H);
+    ctx.fillRect(W - wallW, 0, 2, H);
+
+    ctx.globalAlpha = 0.25;
+    for (let y = -offset; y < H; y += brickH) {
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(0, y, wallW, 2);
+      ctx.fillRect(W - wallW, y, wallW, 2);
+    }
     ctx.restore();
   }
 

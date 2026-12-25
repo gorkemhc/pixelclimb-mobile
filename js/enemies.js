@@ -38,7 +38,7 @@ class BossProjectile {
     ctx.save();
     if (this.deflected) {
       ctx.shadowColor = '#00f5d4';
-      ctx.shadowBlur = 16;
+      ctx.shadowBlur = 3;
       ctx.fillStyle = '#00f5d4';
       ctx.beginPath();
       ctx.arc(this.x, sy, 11, 0, Math.PI * 2);
@@ -50,11 +50,7 @@ class BossProjectile {
     } else if (this.isParry) {
       const pulse = 1 + Math.sin(this.tick * 1.4) * 0.16;
       ctx.shadowColor = '#ffd700';
-      ctx.shadowBlur = 16;
-      ctx.fillStyle = '#070b14';
-      ctx.beginPath();
-      ctx.arc(this.x, sy, 12 * pulse, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.shadowBlur = 3;
       ctx.fillStyle = '#facc15';
       ctx.beginPath();
       ctx.arc(this.x, sy, 9 * pulse, 0, Math.PI * 2);
@@ -65,9 +61,7 @@ class BossProjectile {
       ctx.fill();
     } else {
       ctx.shadowColor = '#ff1744';
-      ctx.shadowBlur = 9;
-      ctx.fillStyle = '#140505';
-      ctx.fillRect(this.x - 8, sy - 8, 16, 16);
+      ctx.shadowBlur = 3;
       ctx.fillStyle = '#ff1744';
       ctx.fillRect(this.x - 6, sy - 6, 12, 12);
       ctx.fillStyle = '#fef08a';
@@ -219,8 +213,6 @@ class Enemy {
     ctx.save();
     if (this.type === 'bird') {
       const wingY = Math.sin(this.tick * 2) > 0 ? -5 : 4;
-      ctx.fillStyle = '#1f0b2e';
-      ctx.fillRect(this.x + 4, sy + 4, 28, 22);
       ctx.fillStyle = '#8e24aa';
       ctx.fillRect(this.x + 6, sy + 6, 24, 18);
       ctx.fillStyle = '#ce93d8';
@@ -234,8 +226,6 @@ class Enemy {
       ctx.fillRect(dir > 0 ? this.x + 24 : this.x + 9, sy + 10, 3, 3);
     } else if (this.type === 'slime') {
       const squash = Math.sin(this.tick * 1.5) * 2;
-      ctx.fillStyle = '#052e16';
-      ctx.fillRect(this.x - squash - 2, sy + 2 + squash, this.w + squash * 2 + 4, this.h - squash);
       ctx.fillStyle = '#00c853';
       ctx.fillRect(this.x - squash, sy + 4 + squash, this.w + squash * 2, this.h - 4 - squash);
       ctx.fillStyle = '#69f0ae';
@@ -245,8 +235,6 @@ class Enemy {
       ctx.fillRect(this.x + 20, sy + 12, 4, 5);
     } else if (this.type === 'bat') {
       const wing = Math.sin(this.tick * 2.6) * 6;
-      ctx.fillStyle = '#111827';
-      ctx.fillRect(this.x + 7, sy + 4, 20, 20);
       ctx.fillStyle = '#37474f';
       ctx.fillRect(this.x + 9, sy + 6, 16, 16);
       ctx.fillStyle = '#546e7a';
@@ -261,8 +249,6 @@ class Enemy {
         ctx.fillText('!', this.x + 12, sy - 6);
       }
     } else if (this.type === 'spiky') {
-      ctx.fillStyle = '#2b0909';
-      ctx.fillRect(this.x, sy + 6, this.w, this.h - 4);
       ctx.fillStyle = '#b71c1c';
       ctx.fillRect(this.x + 2, sy + 8, this.w - 4, this.h - 8);
       ctx.fillStyle = '#eceff1';
@@ -277,7 +263,7 @@ class Enemy {
       const telegraph = !stunned && this.attackTimer <= 24;
       const pColor = this.isFinal ? (this.phase === 3 ? '#f72585' : (this.phase === 2 ? '#7209b7' : '#3a0ca3')) : '#4a148c';
       ctx.shadowColor = stunned ? '#facc15' : (telegraph ? '#ffea00' : (this.isFinal ? '#f72585' : '#ff1744'));
-      ctx.shadowBlur = stunned ? 22 : (telegraph ? 20 : 14);
+      ctx.shadowBlur = 3;
 
       // Kanatlar (Final Boss daha görkemli)
       const wingFlap = Math.sin(this.tick * 1.8) * 6;
@@ -285,9 +271,6 @@ class Enemy {
       ctx.fillRect(this.x - 16, sy + 12 + wingFlap, 18, 24);
       ctx.fillRect(this.x + this.w - 2, sy + 12 + wingFlap, 18, 24);
 
-      // Dış koyu kontur
-      ctx.fillStyle = '#07040f';
-      ctx.fillRect(this.x - 3, sy - 3, this.w + 6, this.h + 6);
       // Ana gövde
       ctx.fillStyle = this.hurtTimer % 4 > 1 ? '#ffffff' : (stunned ? '#64748b' : pColor);
       ctx.fillRect(this.x, sy, this.w, this.h);
@@ -310,7 +293,7 @@ class Enemy {
 
       // Sersemleme yıldızları (KAFASINA ZIPLA!)
       if (stunned) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 3;
         for (let i = 0; i < 3; i++) {
           const ang = this.tick * 2 + (i * Math.PI * 2) / 3;
           const sx = this.x + this.w / 2 + Math.cos(ang) * 26;
@@ -324,7 +307,7 @@ class Enemy {
         ctx.fillText('ZIPLA!', this.x + this.w / 2, sy - 28);
         ctx.textAlign = 'left';
       } else if (telegraph) {
-        ctx.shadowBlur = 0;
+        ctx.shadowBlur = 3;
         ctx.fillStyle = '#ff1744';
         ctx.font = 'bold 14px "Press Start 2P", monospace';
         ctx.textAlign = 'center';
@@ -333,7 +316,7 @@ class Enemy {
       }
 
       // Üst Can Barı
-      ctx.shadowBlur = 0;
+      ctx.shadowBlur = 3;
       ctx.fillStyle = '#0f172a';
       ctx.fillRect(this.x + 2, sy - (this.isFinal ? 26 : 15), this.w - 4, 9);
       ctx.fillStyle = this.isFinal ? '#f72585' : '#ff1744';

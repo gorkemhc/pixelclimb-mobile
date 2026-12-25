@@ -60,6 +60,7 @@ class GameEngine {
     this.cratesBrokenThisRun = 0;
     this.feversThisRun = 0;
     this.finalDefeated = false;
+    this.fallSavesLeft = 2;
     this.recordBroken = false;
     this.missionCoinsThisRun = 0;
 
@@ -98,12 +99,11 @@ class GameEngine {
     this.canvas.style.width = `${vw}px`;
     this.canvas.style.height = `${vh}px`;
 
-    // Her ekran oranında adil oynanış: geniş ekranda ortalanmış, telefonda kenardan kenara tam uyum
-    const scaleByW = vw / W;
-    const scaleByH = vh / H;
-    this.scale = Math.min(scaleByW, Math.max(scaleByH, Math.min(scaleByW, scaleByH * 1.12)));
-    this.offsetX = Math.round((vw - W * this.scale) / 2);
-    this.offsetY = Math.round(vh - H * this.scale);
+    // Her ekrana göre en soldan en sağa tam yayılım (duvar çizgileri tam kenarda!)
+    this.scale = Math.max(0.55, vh / H);
+    W = Math.max(400, Math.round(vw / this.scale));
+    this.offsetX = 0;
+    this.offsetY = 0;
   }
 
   haptic(pattern) {
@@ -136,7 +136,7 @@ class GameEngine {
 
   addShake(amount = 6) {
     if (!Storage.settings().shakeEnabled) return;
-    this.shakeIntensity = Math.min(15, this.shakeIntensity + amount);
+    this.shakeIntensity = Math.min(20, this.shakeIntensity + amount * 1.45);
   }
 
   triggerHitStop(frames = GAME_CONFIG.hitStopFrames) {
@@ -185,6 +185,7 @@ class GameEngine {
     this.cratesBrokenThisRun = 0;
     this.feversThisRun = 0;
     this.finalDefeated = false;
+    this.fallSavesLeft = 2;
     this.endlessMode = false;
     this.recordBroken = false;
     this.missionCoinsThisRun = 0;
@@ -345,8 +346,8 @@ class GameEngine {
     // Boss arenası için 2 güvenli platform (1'i yaylı)
     const py1 = this.camY + H - 210;
     const py2 = this.camY + H - 350;
-    this.platforms.push(new Platform(34, py1, 128, PLAT_NORMAL, true));
-    this.platforms.push(new Platform(W - 162, py2, 128, PLAT_NORMAL, false));
+    this.platforms.push(new Platform(34, py1, 128, PLAT_SPRING));
+    this.platforms.push(new Platform(W - 162, py2, 128, PLAT_NORMAL));
   }
 
   generatePlatforms() {
@@ -363,13 +364,15 @@ class GameEngine {
 
       let pType = PLAT_NORMAL;
       const roll = Math.random();
-      if (biome.id === 'snow' && roll < 0.32) pType = PLAT_ICE;
-      else if (roll < 0.22 && altAtPlat > 30) pType = PLAT_MOVING;
-      else if (roll < 0.33 && altAtPlat > 60) pType = PLAT_BREAK;
-      else if (roll < 0.39 && altAtPlat > 90) pType = PLAT_VANISH;
+      if (biome.id === 'snow' && roll < 0.30) pType = PLAT_ICE;
+      else if (roll < 0.20 && altAtPlat > 30) pType = PLAT_MOVING;
+      else if (roll < 0.30 && altAtPlat > 60) pType = PLAT_CRUMBLE;
+      else if (roll < 0.36 && altAtPlat > 90) pType = PLAT_PHASE;
+      else if (roll < 0.43 && altAtPlat > 45) pType = PLAT_CONVEYOR;
+      else if (roll < 0.56) pType = PLAT_SPRING;
 
-      const hasSpring = pType === PLAT_NORMAL && Math.random() < 0.14;
-      this.platforms.push(new Platform(px, topY, pw, pType, hasSpring));
+      this.platforms.push(new Platform(px, topY, pw, pType));
+
 
       if (Math.random() < 0.56) {
         this.coins.push(new Coin(px + pw / 2, topY - 26));
@@ -441,6 +444,17 @@ class GameEngine {
 
   takeDamage(sourceText = 'HASAR!') {
     if (this.player.invulnTimer > 0 || this.player.jetpackTimer > 0) return;
+
+    if (this.player.auraShieldActive) {
+      this.player.auraShieldActive = false;
+      this.player.auraRestoreAtHeight = this.maxHeightMeters + 700;
+      this.player.invulnTimer = 85;
+      Sfx.shieldBreak();
+      this.addShake(7);
+      this.haptic(55);
+      this.floatingTexts.push(new FloatingText(this.player.x + this.player.w / 2, this.player.y, 'ÇEMBER KORUDU! (700m)', this.player.auraRingColor || '#38bdf8'));
+      return;
+    }
 
     if (this.player.shield) {
       this.player.shield = false;
@@ -541,7 +555,6 @@ class GameEngine {
     this.ripples = this.ripples.filter((r) => r.alpha > 0.01);
 
     if (this.state === 'MENU') {
-      this.camY -= 0.6;
       return;
     }
 
@@ -569,6 +582,12 @@ class GameEngine {
     if (alt > this.maxHeightMeters) {
       const prevBest = Storage.profile().bestHeight || 0;
       this.maxHeightMeters = alt;
+      if (this.player.hasAuraRingPerk && !this.player.auraShieldActive && this.player.auraRestoreAtHeight !== null && alt >= this.player.auraRestoreAtHeight) {
+        this.player.auraShieldActive = true;
+        this.player.auraRestoreAtHeight = null;
+        Sfx.powerup();
+        this.floatingTexts.push(new FloatingText(this.player.x + this.player.w / 2, this.player.y, 'ÇEMBER YENİLENDİ!', this.player.auraRingColor || '#38bdf8'));
+      }
       if (prevBest >= 20 && !this.recordBroken && alt > prevBest) {
         this.recordBroken = true;
         this.spawnConfetti(55);
@@ -626,31 +645,36 @@ class GameEngine {
     // Platform çarpışmaları
     this.platforms.forEach((p) => {
       p.update();
-      if (p.broken || p.vanished) return;
+      if (p.broken) return;
+      if (p.type === PLAT_PHASE && !p.phaseSolid) return;
 
       const feetPrev = this.player.prevY + this.player.h;
       const feetNow = this.player.y + this.player.h;
       const overlapX = this.player.x + this.player.w - 6 > p.x && this.player.x + 6 < p.x + p.w;
 
-      if (this.player.vy >= 0 && overlapX && feetPrev <= p.y + 14 && feetNow >= p.y) {
+      if (this.player.vy >= 0 && overlapX && feetPrev <= p.y + 16 && feetNow >= p.y) {
         this.player.y = p.y - this.player.h;
         this.player.onGround = true;
         this.player.jumpsLeft = 2;
         this.player.onIce = p.type === PLAT_ICE;
+        p.triggerLandBump();
 
-        if (p.type === PLAT_BREAK) {
-          p.broken = true;
-          this.player.jump(false, this);
-        } else if (p.hasSpring) {
+        if (p.type === PLAT_CONVEYOR) {
+          this.player.vx += p.conveyorSpeed * 0.45;
+        }
+
+        if (p.type === PLAT_SPRING) {
           this.player.jump(true, this);
           this.addScoreAndCombo(15, true);
+          this.addShake(4);
           this.haptic(30);
-        } else {
+        } else if (this.player.jumpBufferTimer > 0) {
           this.player.jump(false, this);
+        } else {
+          this.player.vy = 0;
         }
-        if (p.type === PLAT_VANISH) p.vanishTimer = 28;
-        if (!p.visited) {
-          p.visited = true;
+        if (!p.scored) {
+          p.scored = true;
           this.addScoreAndCombo(GAME_CONFIG.platformScore, false);
         }
       }
@@ -843,7 +867,7 @@ class GameEngine {
 
     // Ekran dışı temizlik
     const cullY = this.camY + H + 140;
-    this.platforms = this.platforms.filter((p) => p.y < cullY && !p.broken && !p.vanished);
+    this.platforms = this.platforms.filter((p) => p.y < cullY && !p.broken);
     this.coins = this.coins.filter((c) => c.y < cullY && !c.collected);
     this.gems = this.gems.filter((g) => g.y < cullY && !g.collected);
     this.powerups = this.powerups.filter((pu) => pu.y < cullY && !pu.collected);
@@ -854,13 +878,27 @@ class GameEngine {
     this.icicles = this.icicles.filter((ic) => ic.active && ic.y < cullY);
     this.particles = this.particles.filter((pt) => pt.life > 0);
     this.floatingTexts = this.floatingTexts.filter((ft) => ft.life > 0);
-    this.trails = this.trails.filter((tr) => tr.alpha > 0.02);
+    this.trails = this.trails.filter((tr) => tr.life > 0);
 
     this.checkMissions();
     this.updateHUD();
 
-    // Düşme kontrolü
-    if (this.player.y - this.camY > H + 75) {
+    // Düşme kontrolü (2 kez altımıza kurtarma bloğu koyar!)
+    if (this.player.y - this.camY > H - 24 && this.fallSavesLeft > 0) {
+      this.fallSavesLeft--;
+      const rescueW = 160;
+      const rescueX = Math.max(12, Math.min(W - rescueW - 12, this.player.x + this.player.w / 2 - rescueW / 2));
+      const rescueY = this.camY + H - 46;
+      this.platforms.push(new Platform(rescueX, rescueY, rescueW, PLAT_NORMAL));
+      this.player.y = rescueY - this.player.h;
+      this.player.vy = GAME_CONFIG.springForce * 0.92;
+      this.player.jumpsLeft = 2;
+      this.player.invulnTimer = 55;
+      Sfx.spring();
+      this.addShake(8);
+      this.haptic([40, 30, 50]);
+      this.floatingTexts.push(new FloatingText(this.player.x + this.player.w / 2, rescueY - 12, `KURTARMA! (${this.fallSavesLeft} Kaldı)`, '#4ade80'));
+    } else if (this.player.y - this.camY > H + 75) {
       this.gameOver();
     }
   }
@@ -981,8 +1019,11 @@ class GameEngine {
     ctx.translate(sx, sy);
     ctx.scale(this.scale, this.scale);
 
+    const platBiome = (theme && theme.id !== 'classic' && theme.platTop)
+      ? Object.assign({}, this.currentBiome, { platTop: theme.platTop, platBody: theme.platBody, platShadow: theme.platShadow })
+      : this.currentBiome;
     this.world.drawRecordLine(ctx, this.camY, Storage.profile().bestHeight || 0, this.startY);
-    this.platforms.forEach((p) => p.draw(ctx, this.camY, this.currentBiome));
+    this.platforms.forEach((p) => p.draw(ctx, this.camY, platBiome));
     this.crates.forEach((cr) => cr.draw(ctx, this.camY));
     this.portals.forEach((pt) => pt.draw(ctx, this.camY));
     this.coins.forEach((c) => c.draw(ctx, this.camY));
@@ -1017,6 +1058,15 @@ class GameEngine {
       ctx.restore();
     }
 
+    ctx.restore();
+
+    // Tam ekran kenar duvarları (her cihazda en sol x=0 ve en sağ x=viewW)
+    const wallAcc = (theme && theme.accent) || this.currentBiome.accent || '#38bdf8';
+    ctx.save();
+    ctx.fillStyle = wallAcc;
+    ctx.globalAlpha = 0.72;
+    ctx.fillRect(0, 0, 3, this.viewH);
+    ctx.fillRect(this.viewW - 3, 0, 3, this.viewH);
     ctx.restore();
 
     // Dokunmatik çember (ripple) efektleri (ekran koordinatında düşük opaklık)
@@ -1098,7 +1148,7 @@ class GameEngine {
       if (this.state === 'PLAYING') {
         if (e.code === 'ArrowLeft' || e.code === 'KeyA') this.keys.left = true;
         if (e.code === 'ArrowRight' || e.code === 'KeyD') this.keys.right = true;
-        if (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space') this.player.requestJump();
+        if (!e.repeat && (e.code === 'ArrowUp' || e.code === 'KeyW' || e.code === 'Space')) this.player.requestJump(this);
       }
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (this.state === 'PLAYING') this.pause();
@@ -1132,7 +1182,7 @@ class GameEngine {
         const zone = resolveZone(e.clientX);
         this.spawnRipple(e.clientX, e.clientY, zone === 'jump' ? '#facc15' : '#38bdf8');
         if (zone === 'jump') {
-          this.player.requestJump();
+          this.player.requestJump(this);
           this.haptic(12);
         } else {
           this.pointerZones.set(e.pointerId, zone);
@@ -1168,7 +1218,7 @@ class GameEngine {
         el.classList.add('pressed');
         this.spawnRipple(e.clientX, e.clientY, zone === 'jump' ? '#facc15' : '#38bdf8');
         if (zone === 'jump') {
-          this.player.requestJump();
+          this.player.requestJump(this);
           this.haptic(12);
         } else {
           this.pointerZones.set(e.pointerId, zone);

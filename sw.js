@@ -1,5 +1,5 @@
 // sw.js — Pixel Climb Mobile v2.0 Offline Cache (GHC Studio)
-const CACHE_NAME = 'pixel-climb-mobile-v2.0';
+const CACHE_NAME = 'pixel-climb-mobile-v2.1';
 const ASSETS = [
   './',
   './index.html',

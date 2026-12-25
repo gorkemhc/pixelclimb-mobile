@@ -1,5 +1,5 @@
 // js/config.js — Pixel Climb Mobile v2.0 Sabitler, Fizik ve Biyomlar (GHC Studio)
-const W = 450;
+let W = 450;
 const H = 800;
 
 const GAME_CONFIG = Object.freeze({
