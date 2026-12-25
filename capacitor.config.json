@@ -1,9 +1,0 @@
-{
-  "appId": "com.ghstudio.pixelclimb",
-  "appName": "Pixel Climb",
-  "webDir": ".",
-  "bundledWebRuntime": false,
-  "android": {
-    "allowMixedContent": false
-  }
-}
