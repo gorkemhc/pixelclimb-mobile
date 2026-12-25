@@ -1,0 +1,24 @@
+{
+  "name": "Pixel Climb",
+  "short_name": "Pixel Climb",
+  "description": "GHC Studio tarafından geliştirilen dikey piksel platform oyunu (v2.0).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#040914",
+  "theme_color": "#071426",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,23 @@
+/* css/responsive.css — Tüm Ekran Boyutları & Yönelimler İçin Oto-Uyum */
+@media (max-width: 380px) {
+  .hud-chip { font-size: 8px; padding: 3px 5px; }
+  .biome-bar-label { font-size: 6.5px; }
+  .touch-btn { width: 58px; height: 58px; font-size: 20px; }
+  .touch-btn.jump-btn { width: 68px; height: 68px; font-size: 24px; }
+  .shop-grid { grid-template-columns: 1fr; }
+}
+
+@media (orientation: landscape) and (max-height: 520px) {
+  .hud-overlay { padding-top: 6px; }
+  .touch-dock { bottom: 8px; padding: 0 24px; }
+  .touch-btn { width: 54px; height: 54px; }
+  .touch-btn.jump-btn { width: 64px; height: 64px; }
+  .menu-card, .panel-card { max-width: 520px; padding: 14px; }
+}
+
+@media (min-width: 768px) {
+  .touch-dock { padding: 0 42px; bottom: 20px; }
+  .hud-overlay { padding: 14px 24px; }
+  .biome-bar-wrap { max-width: 280px; height: 18px; }
+  .shop-grid { grid-template-columns: repeat(2, 1fr); }
+}

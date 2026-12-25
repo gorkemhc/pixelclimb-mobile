@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#071426" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Pixel Climb v2.0 — GHC Studio</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=2.0" />
+  <link rel="stylesheet" href="css/responsive.css?v=2.0" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="gameCanvas"></canvas>
+    <div id="crt-overlay" class="crt-overlay hidden"></div>
+    <div id="damage-flash" class="damage-flash"></div>
+
+    <!-- Görünmez Tam Ekran Dokunmatik Kontrol Alanları (Sabit Tuşlar KAPALI iken) -->
+    <div id="touch-zone-layer" class="touch-zone-layer hidden" aria-hidden="true"></div>
+
+    <!-- Tek Satır Yüzen Üst HUD (Sıkışık üst bar kaldırıldı!) -->
+    <div id="hud-overlay" class="hud-overlay">
+      <div class="hud-left">
+        <div class="hud-stats">
+          <span class="hud-chip"><b class="lbl">SKOR</b> <span id="hud-score">0</span></span>
+          <span class="hud-chip height-chip"><span id="hud-height">0m</span></span>
+          <span class="hud-chip gold-chip">● <span id="hud-coins">0</span></span>
+        </div>
+        <div class="biome-bar-wrap">
+          <div id="biome-bar-fill" class="biome-bar-fill"></div>
+          <span id="biome-bar-label" class="biome-bar-label">ORMAN 0/500m</span>
+        </div>
+        <div id="hud-record-hint" class="record-hint hidden"></div>
+      </div>
+
+      <div class="hud-right">
+        <div id="hud-hearts" class="hud-hearts"></div>
+        <div class="hud-actions">
+          <button type="button" id="btn-toggle-mute" class="icon-btn" aria-label="Ses">🔊</button>
+          <button type="button" id="btn-pause" class="icon-btn" aria-label="Duraklat">⏸</button>
+        </div>
+        <div id="hud-combo" class="hud-combo hidden"></div>
+      </div>
+    </div>
+
+    <!-- Görev / Sistem Bildirimi -->
+    <div id="toast-banner" class="toast-banner hidden"></div>
+
+    <!-- Alt Sabit Dokunmatik Tuş Sırası (Ayarlardan Aç/Kapa) -->
+    <div id="touch-dock" class="touch-dock">
+      <div class="dock-dir">
+        <button type="button" id="btn-touch-left" class="touch-btn" aria-label="Sol">◀</button>
+        <button type="button" id="btn-touch-right" class="touch-btn" aria-label="Sağ">▶</button>
+      </div>
+      <div class="dock-jump">
+        <button type="button" id="btn-touch-jump" class="touch-btn jump-btn" aria-label="Zıpla">▲</button>
+      </div>
+    </div>
+
+    <!-- GHC Studio Animasyonlu Açılış İntrosu -->
+    <div id="splash-overlay" class="splash-overlay">
+      <div class="splash-inner">
+        <div class="studio-badge">GHC STUDIO</div>
+        <h1 class="splash-title">PIXEL CLIMB</h1>
+        <div class="splash-ver">v2.0</div>
+        <div class="splash-tap">DOKUN VE BAŞLA</div>
+      </div>
+    </div>
+
+    <!-- Ana Menü -->
+    <div id="screen-menu" class="modal-screen hidden">
+      <div class="menu-card">
+        <div class="studio-mini">GHC STUDIO</div>
+        <h1 class="menu-title">PIXEL CLIMB</h1>
+        <div class="menu-sub">v2.0 • 2.500m FINAL BOSS</div>
+
+        <div class="menu-badges">
+          <div class="m-badge"><span>REKOR</span><b id="menu-best-score">0</b></div>
+          <div class="m-badge"><span>ZİRVE</span><b id="menu-best-height">0m</b></div>
+          <div class="m-badge gold"><span>ALTIN</span><b id="menu-coins">0</b></div>
+          <div class="m-badge"><span>BOSS</span><b id="menu-bosses">0</b></div>
+        </div>
+
+        <button type="button" id="btn-play" class="primary-btn">OYNA</button>
+        <div class="menu-row">
+          <button type="button" id="btn-shop" class="secondary-btn">MAĞAZA</button>
+          <button type="button" id="btn-missions" class="secondary-btn">GÖREVLER</button>
+        </div>
+        <button type="button" id="btn-settings" class="ghost-btn">AYARLAR</button>
+      </div>
+    </div>
+
+    <!-- Mağaza (4 Sekme: Karakterler, Temalar, Geliştirme, Rozetler) -->
+    <div id="screen-shop" class="modal-screen hidden">
+      <div class="panel-card shop-card-wrap">
+        <div class="panel-head">
+          <h2>MAĞAZA</h2>
+          <div class="shop-balance">● <span id="shop-coins-value">0</span></div>
+        </div>
+        <div class="shop-preview-row">
+          <canvas id="shop-preview-canvas" width="90" height="84"></canvas>
+          <div id="shop-message" class="shop-message"></div>
+        </div>
+        <div class="shop-tabs">
+          <button type="button" class="tab-btn active" data-shop-tab="chars">KARAKTER</button>
+          <button type="button" class="tab-btn" data-shop-tab="themes">TEMA</button>
+          <button type="button" class="tab-btn" data-shop-tab="upgrades">GELİŞTİR</button>
+          <button type="button" class="tab-btn" data-shop-tab="badges">ROZET</button>
+        </div>
+        <div id="shop-grid" class="shop-grid"></div>
+        <button type="button" id="btn-shop-close" class="secondary-btn full">MENÜYE DÖN</button>
+      </div>
+    </div>
+
+    <!-- Görevler Modalı -->
+    <div id="modal-missions" class="modal-screen hidden">
+      <div class="panel-card">
+        <h2>AKTİF GÖREVLER</h2>
+        <div id="missions-list" class="missions-list"></div>
+        <button type="button" id="btn-missions-close" class="secondary-btn full">KAPAT</button>
+      </div>
+    </div>
+
+    <!-- Ayarlar Modalı -->
+    <div id="modal-settings" class="modal-screen hidden">
+      <div class="panel-card">
+        <h2>AYARLAR</h2>
+        <div class="settings-list">
+          <label class="set-row">
+            <span>Sabit Tuşlar (Kapalı = Görünmez Alan)</span>
+            <input type="checkbox" id="set-fixed-buttons" />
+          </label>
+          <label class="set-row">
+            <span>Solak Düzeni</span>
+            <input type="checkbox" id="set-left-handed" />
+          </label>
+          <label class="set-row">
+            <span>Titreşim (Haptic)</span>
+            <input type="checkbox" id="set-haptics" />
+          </label>
+          <label class="set-row">
+            <span>CRT Retro Çizgiler</span>
+            <input type="checkbox" id="set-crt" />
+          </label>
+          <label class="set-row">
+            <span>Ekran Sarsıntısı</span>
+            <input type="checkbox" id="set-shake" />
+          </label>
+        </div>
+        <button type="button" id="btn-show-zones" class="secondary-btn full">ALANLARI GÖSTER (2 SN)</button>
+        <button type="button" id="btn-settings-close" class="primary-btn full">TAMAM</button>
+      </div>
+    </div>
+
+    <!-- Duraklatma -->
+    <div id="modal-pause" class="modal-screen hidden">
+      <div class="panel-card small">
+        <h2>DURAKLATILDI</h2>
+        <button type="button" id="btn-resume" class="primary-btn full">DEVAM ET</button>
+        <button type="button" id="btn-pause-settings" class="secondary-btn full">AYARLAR</button>
+        <button type="button" id="btn-restart" class="secondary-btn full">BAŞTAN BAŞLA</button>
+        <button type="button" id="btn-pause-menu" class="ghost-btn full">ANA MENÜ</button>
+      </div>
+    </div>
+
+    <!-- Oyun Bitti -->
+    <div id="modal-gameover" class="modal-screen hidden">
+      <div class="panel-card small">
+        <h2 class="danger">OYUN BİTTİ</h2>
+        <div class="go-stats">
+          <div><span>SKOR</span><b id="go-score">0</b></div>
+          <div><span>ZİRVE</span><b id="go-height">0m</b></div>
+          <div><span>ALTIN</span><b id="go-coins">+0</b></div>
+          <div><span>REKOR</span><b id="go-best">0</b></div>
+        </div>
+        <div id="go-ach" class="go-ach"></div>
+        <button type="button" id="btn-go-restart" class="primary-btn full">TEKRAR OYNA</button>
+        <button type="button" id="btn-go-menu" class="ghost-btn full">ANA MENÜ</button>
+      </div>
+    </div>
+
+    <!-- 2.500m Final Boss Zafer Ekranı -->
+    <div id="modal-victory" class="modal-screen hidden">
+      <div class="panel-card small victory-card">
+        <div class="studio-mini">GHC STUDIO</div>
+        <h2 class="gold-text">ZİRVE FATİHİ!</h2>
+        <p class="victory-sub">2.500m Kozmik Muhafız yenildi! +1.000 ALTIN kazandın.</p>
+        <div class="m-badge big"><span>SKOR</span><b id="victory-score">0</b></div>
+        <button type="button" id="btn-victory-endless" class="primary-btn full">SONSUZ MODDA DEVAM ET</button>
+        <button type="button" id="btn-victory-restart" class="secondary-btn full">BAŞTAN BAŞLA</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/config.js?v=2.0"></script>
+  <script src="js/cosmetics.js?v=2.0"></script>
+  <script src="js/storage.js?v=2.0"></script>
+  <script src="js/icons.js?v=2.0"></script>
+  <script src="js/audio.js?v=2.0"></script>
+  <script src="js/particles.js?v=2.0"></script>
+  <script src="js/platforms.js?v=2.0"></script>
+  <script src="js/collectibles.js?v=2.0"></script>
+  <script src="js/enemies.js?v=2.0"></script>
+  <script src="js/world.js?v=2.0"></script>
+  <script src="js/player.js?v=2.0"></script>
+  <script src="js/shop.js?v=2.0"></script>
+  <script src="js/game.js?v=2.0"></script>
+  <script src="js/main.js?v=2.0"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js?v=2.0').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,428 @@
+// js/player.js — Pixel Climb Mobile v2.0 (10'lu Karakter Evrimi, Güçlendirici Uyarısı & Prosedürel Atkı)
+class Player {
+  constructor(x, y) {
+    this.w = GAME_CONFIG.playerWidth;
+    this.h = GAME_CONFIG.playerHeight;
+    this.reset(x, y);
+  }
+
+  syncEquipment() {
+    const prof = Storage.profile();
+    this.charId = prof.selectedChar || 'char_01';
+    this.char = characterFor(this.charId);
+    this.perks = getCharacterPerks(this.charId, prof.upgrades || {});
+  }
+
+  reset(x, y) {
+    this.x = x;
+    this.y = y;
+    this.prevY = y;
+    this.vx = 0;
+    this.vy = 0;
+
+    this.scaleX = 1;
+    this.scaleY = 1;
+    this.angle = 0;
+    this.facing = 1;
+
+    this.onGround = false;
+    this.jumpsLeft = 2;
+    this.coyoteTimer = 0;
+    this.jumpBufferTimer = 0;
+    this.onIce = false;
+
+    this.health = GAME_CONFIG.maxHealth;
+    this.invulnTimer = 0;
+    this.jetpackTimer = 0;
+    this.magnetTimer = 0;
+    this.shield = false;
+
+    this.syncEquipment();
+    if (this.perks.startShield) this.shield = true;
+
+    this.scarfNodes = [];
+    for (let i = 0; i < 5; i++) {
+      this.scarfNodes.push({ x: this.x + this.w / 2, y: this.y + 18 });
+    }
+  }
+
+  requestJump() {
+    this.jumpBufferTimer = GAME_CONFIG.jumpBufferFrames;
+  }
+
+  jump(isSpring = false, game = null) {
+    const combo = game ? game.combo : 0;
+    if (isSpring) {
+      this.vy = GAME_CONFIG.springForce;
+      this.jumpsLeft = 2;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+      this.scaleX = 0.72;
+      this.scaleY = 1.35;
+      Sfx.spring();
+      return true;
+    }
+
+    if (this.onGround || this.coyoteTimer > 0) {
+      const wasCoyote = !this.onGround && this.coyoteTimer > 0;
+      this.vy = GAME_CONFIG.jumpForce * (this.perks.jumpMult || 1.0);
+      this.onGround = false;
+      this.coyoteTimer = 0;
+      this.jumpBufferTimer = 0;
+      this.jumpsLeft = 1;
+      this.scaleX = 0.8;
+      this.scaleY = 1.25;
+      Sfx.jump(combo);
+      if (game) {
+        this.spawnJumpParticles(game, false);
+        if (wasCoyote) {
+          game.floatingTexts.push(new FloatingText(this.x + this.w / 2, this.y, 'COYOTE!', '#80ffdb'));
+        }
+      }
+      return true;
+    }
+
+    if (this.jumpsLeft > 0) {
+      this.vy = GAME_CONFIG.jumpForce * 0.94 * (this.perks.jumpMult || 1.0);
+      this.jumpsLeft--;
+      this.jumpBufferTimer = 0;
+      this.scaleX = 0.78;
+      this.scaleY = 1.28;
+      Sfx.doubleJump(combo);
+      if (game) {
+        this.spawnJumpParticles(game, true);
+        game.trails.push(new JumpTrail(this.x, this.y, this.w, this.h, this.char.aura || '#00e5ff', this.angle, this.scaleX, this.scaleY));
+      }
+      return true;
+    }
+    return false;
+  }
+
+  spawnJumpParticles(game, isDouble = false) {
+    const count = isDouble ? 10 : 6;
+    const col = isDouble ? (this.char.aura || '#00e5ff') : '#cfd8dc';
+    for (let i = 0; i < count; i++) {
+      game.particles.push(
+        new Particle(
+          this.x + this.w / 2 + (Math.random() - 0.5) * 18,
+          this.y + this.h,
+          (Math.random() - 0.5) * 4.2,
+          Math.random() * 2.4 + 0.4,
+          col,
+          isDouble ? 6 : 5,
+          22,
+          isDouble ? 'star' : 'square'
+        )
+      );
+    }
+  }
+
+  update(keys, game) {
+    const biome = game ? game.currentBiome : BIOMES[0];
+
+    if (this.invulnTimer > 0) this.invulnTimer--;
+    if (this.jetpackTimer > 0) {
+      this.jetpackTimer--;
+      // Son 1.5 saniye uyarı bip sesi
+      if (this.jetpackTimer <= GAME_CONFIG.powerupWarningFrames && this.jetpackTimer > 0 && this.jetpackTimer % 28 === 0) {
+        Sfx.warning();
+      }
+    }
+    if (this.magnetTimer > 0) {
+      this.magnetTimer--;
+      if (this.magnetTimer <= GAME_CONFIG.powerupWarningFrames && this.magnetTimer > 0 && this.magnetTimer % 30 === 0 && this.jetpackTimer <= 0) {
+        Sfx.warning();
+      }
+    }
+    if (this.coyoteTimer > 0) this.coyoteTimer--;
+    if (this.jumpBufferTimer > 0) this.jumpBufferTimer--;
+
+    this.scaleX += (1 - this.scaleX) * 0.18;
+    this.scaleY += (1 - this.scaleY) * 0.18;
+
+    const accel = GAME_CONFIG.accel * (this.perks.speedMult || 1.0);
+    if (keys.left) {
+      this.vx -= accel;
+      this.facing = -1;
+    }
+    if (keys.right) {
+      this.vx += accel;
+      this.facing = 1;
+    }
+
+    if (biome && biome.windStrength > 0 && game) {
+      this.vx += game.windDir * biome.windStrength;
+    }
+
+    if (!keys.left && !keys.right) {
+      const fric = this.onIce ? 0.96 : GAME_CONFIG.friction;
+      this.vx *= fric;
+      if (Math.abs(this.vx) < 0.08) this.vx = 0;
+    }
+
+    const baseMax = GAME_CONFIG.maxSpeed * (this.perks.speedMult || 1.0);
+    const maxSpd = game && game.feverTimer > 0 ? baseMax * 1.15 : baseMax;
+    if (this.vx > maxSpd) this.vx = maxSpd;
+    if (this.vx < -maxSpd) this.vx = -maxSpd;
+
+    if (this.jetpackTimer > 0) {
+      this.vy = -12.2;
+      this.jumpsLeft = 2;
+      if (game && game.tickCount % 2 === 0) {
+        game.particles.push(
+          new Particle(
+            this.x + this.w / 2 + (Math.random() - 0.5) * 10,
+            this.y + this.h,
+            (Math.random() - 0.5) * 2.5,
+            3.5 + Math.random() * 2,
+            Math.random() < 0.5 ? '#ff5722' : '#ffeb3b',
+            7,
+            16,
+            'flame'
+          )
+        );
+        game.trails.push(new JumpTrail(this.x, this.y, this.w, this.h, '#ff9100', this.angle, this.scaleX, this.scaleY));
+      }
+    } else {
+      const gravMult = biome && biome.gravityMult ? biome.gravityMult : 1.0;
+      this.vy += GAME_CONFIG.gravity * gravMult;
+      if (this.vy > 14.5) this.vy = 14.5;
+    }
+
+    if (game && (this.vy < -10.5 || game.feverTimer > 0) && game.tickCount % 3 === 0) {
+      const trailCol = game.feverTimer > 0 ? '#ff3d00' : (this.char.aura || '#7c4dff');
+      game.trails.push(new JumpTrail(this.x, this.y, this.w, this.h, trailCol, this.angle, this.scaleX, this.scaleY));
+    }
+
+    this.prevY = this.y;
+    this.x += this.vx;
+    this.y += this.vy;
+
+    if (this.x < -this.w * 0.5) {
+      this.x = W - this.w * 0.5;
+    } else if (this.x > W - this.w * 0.5) {
+      this.x = -this.w * 0.5;
+    }
+
+    const targetAngle = Math.max(-0.22, Math.min(0.22, this.vx * 0.026));
+    this.angle += (targetAngle - this.angle) * 0.25;
+
+    this.updateScarf(game ? game.tickCount : 0);
+
+    if (this.jumpBufferTimer > 0 && (this.onGround || this.coyoteTimer > 0)) {
+      this.jump(false, game);
+    }
+  }
+
+  updateScarf(tick = 0) {
+    const anchorX = this.x + this.w / 2 - this.facing * 6;
+    const anchorY = this.y + 18;
+    this.scarfNodes[0].x = anchorX;
+    this.scarfNodes[0].y = anchorY;
+
+    for (let i = 1; i < this.scarfNodes.length; i++) {
+      const prev = this.scarfNodes[i - 1];
+      const curr = this.scarfNodes[i];
+      const wave = Math.sin(tick * 0.24 + i * 0.9) * 1.8;
+      curr.x += (prev.x - this.facing * 7 - curr.x) * 0.42;
+      curr.y += (prev.y + 3 + wave - this.vy * 0.25 - curr.y) * 0.42;
+    }
+  }
+
+  drawSprite(ctx, cx, cy, tick = 0, feverActive = false) {
+    const ch = this.char || CHARACTERS[0];
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(this.angle);
+    ctx.scale(this.scaleX, this.scaleY);
+
+    const hw = this.w / 2;
+    const hh = this.h / 2;
+
+    // Enerji aurası (Evrim 4–10 veya Fever)
+    const auraCol = feverActive ? '#ff3d00' : ch.aura;
+    if (auraCol) {
+      ctx.save();
+      ctx.strokeStyle = auraCol;
+      ctx.lineWidth = 2.5;
+      ctx.globalAlpha = 0.55 + Math.sin(tick * 0.18) * 0.22;
+      ctx.beginPath();
+      ctx.arc(0, 0, 29 + Math.sin(tick * 0.14) * 2.5, tick * 0.05, tick * 0.05 + Math.PI * 1.4);
+      ctx.stroke();
+      if (ch.aura2) {
+        ctx.strokeStyle = ch.aura2;
+        ctx.beginPath();
+        ctx.arc(0, 0, 33, -tick * 0.06, -tick * 0.06 + Math.PI * 1.2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Jetpack sırt ünitesi (son 1.5s yanıp söner)
+    if (this.jetpackTimer > 0) {
+      const warnBlink = this.jetpackTimer <= GAME_CONFIG.powerupWarningFrames && Math.floor(tick / 4) % 2 === 0;
+      ctx.fillStyle = warnBlink ? '#ffff00' : '#ef4444';
+      ctx.fillRect(this.facing > 0 ? -hw - 8 : hw, -6, 8, 22);
+      ctx.fillStyle = '#cbd5e1';
+      ctx.fillRect(this.facing > 0 ? -hw - 6 : hw + 2, -4, 4, 14);
+    }
+
+    // Dış koyu kontur
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(-hw + 1, -hh + 2, this.w - 2, this.h - 2);
+
+    // Uzun palto (Evrim 8–10)
+    if (ch.coat) {
+      ctx.fillStyle = ch.shirt;
+      ctx.fillRect(-hw + 1, -6, this.w - 2, hh - 2);
+      if (ch.trim) {
+        ctx.fillStyle = ch.trim;
+        ctx.fillRect(-hw + 1, -4, 2, hh - 4);
+        ctx.fillRect(hw - 3, -4, 2, hh - 4);
+        ctx.fillRect(-hw + 1, hh - 9, this.w - 2, 2);
+      }
+    }
+
+    // Ayakkabılar
+    ctx.fillStyle = ch.shoes || '#00bcd4';
+    ctx.fillRect(-hw + 4, hh - 9, 12, 9);
+    ctx.fillRect(hw - 16, hh - 9, 12, 9);
+    ctx.fillStyle = 'rgba(255,255,255,0.4)';
+    ctx.fillRect(-hw + 4, hh - 3, 12, 2);
+    ctx.fillRect(hw - 16, hh - 3, 12, 2);
+
+    // Pantolon
+    ctx.fillStyle = ch.pants || '#1e88e5';
+    ctx.fillRect(-hw + 4, 6, this.w - 8, hh - 14);
+    if (ch.stripe) {
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(-hw + 4, 9, 3, 10);
+      ctx.fillRect(hw - 7, 9, 3, 10);
+    }
+
+    // Üst gövde / Hoodie
+    ctx.fillStyle = ch.shirt || '#ff5252';
+    ctx.fillRect(-hw + 3, -8, this.w - 6, 17);
+    if (ch.hoodie) {
+      ctx.fillStyle = 'rgba(0,0,0,0.32)';
+      ctx.fillRect(-2, -6, 2, 13);
+      ctx.fillRect(3, -6, 2, 13);
+    }
+    if (ch.trim) {
+      ctx.fillStyle = ch.trim;
+      ctx.fillRect(-hw + 4, -5, this.w - 8, 2);
+    }
+
+    // Yüz
+    ctx.fillStyle = '#ffe0b2';
+    ctx.fillRect(-hw + 5, -hh + 7, this.w - 10, 15);
+
+    // Ninja maske (Evrim 6–10)
+    if (ch.mask) {
+      ctx.fillStyle = '#09090b';
+      ctx.fillRect(-hw + 5, -hh + 15, this.w - 10, 8);
+      if (ch.trim) {
+        ctx.fillStyle = ch.trim;
+        ctx.fillRect(-hw + 5, -hh + 21, this.w - 10, 2);
+      }
+    } else {
+      // Yanak kızarıklığı
+      ctx.fillStyle = '#ff8a80';
+      ctx.fillRect(-9 + this.facing * 2, -hh + 17, 3, 2);
+      ctx.fillRect(8 + this.facing * 2, -hh + 17, 3, 2);
+    }
+
+    // Gözler
+    const eyeShift = this.facing * 2.5;
+    ctx.fillStyle = ch.eyes || '#111111';
+    const eyeH = this.jetpackTimer > 0 ? 6 : 4;
+    ctx.fillRect(-6 + eyeShift, -hh + 11, 4, eyeH);
+    ctx.fillRect(4 + eyeShift, -hh + 11, 4, eyeH);
+
+    // Saç (Klasik vs Dağınık/Spiky)
+    ctx.fillStyle = ch.hair || '#5d4037';
+    ctx.fillRect(-hw + 3, -hh + 2, this.w - 6, 7);
+    if (ch.spikyHair) {
+      ctx.fillRect(-hw + 1, -hh, 7, 5);
+      ctx.fillRect(-5, -hh - 3, 9, 6);
+      ctx.fillRect(6, -hh - 1, 9, 5);
+      ctx.fillRect(hw - 6, -hh + 4, 5, 5);
+      ctx.fillRect(-hw, -hh + 4, 5, 5);
+    }
+
+    // Kulaklık (Evrim 5, 7, 8)
+    if (ch.headphones) {
+      ctx.fillStyle = '#dc2626';
+      ctx.fillRect(-hw, -hh + 9, 5, 10);
+      ctx.fillRect(hw - 5, -hh + 9, 5, 10);
+      ctx.fillStyle = '#111111';
+      ctx.fillRect(-hw + 2, -hh + 2, this.w - 4, 2);
+    }
+
+    // Taç (Evrim 8–10)
+    if (ch.crown) {
+      ctx.save();
+      ctx.shadowColor = ch.crown;
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = ch.crown;
+      ctx.fillRect(-10, -hh - 9, 20, 6);
+      ctx.fillRect(-10, -hh - 14, 5, 5);
+      ctx.fillRect(-2, -hh - 16, 5, 7);
+      ctx.fillRect(5, -hh - 14, 5, 5);
+      ctx.restore();
+    }
+
+    ctx.restore();
+
+    // Kalkan çemberi
+    if (this.shield) {
+      ctx.save();
+      ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = 2.6;
+      ctx.shadowColor = '#00e5ff';
+      ctx.shadowBlur = 11;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 33 + Math.sin(tick * 0.16) * 2, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
+  draw(ctx, camY, game) {
+    if (this.invulnTimer > 0 && Math.floor(this.invulnTimer / 3) % 2 === 1) return;
+
+    const sy = Math.round(this.y - camY);
+    const tick = game ? game.tickCount : 0;
+
+    // Prosedürel atkı
+    ctx.save();
+    ctx.strokeStyle = this.perks.scarfColor || '#ff4757';
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    for (let i = 0; i < this.scarfNodes.length; i++) {
+      const nx = this.scarfNodes[i].x;
+      const ny = this.scarfNodes[i].y - camY;
+      if (i === 0) ctx.moveTo(nx, ny);
+      else ctx.lineTo(nx, ny);
+    }
+    ctx.stroke();
+    ctx.restore();
+
+    this.drawSprite(ctx, this.x + this.w / 2, sy + this.h / 2, tick, Boolean(game && game.feverTimer > 0));
+
+    // Mıknatıs halkası (son 1.5s yanıp söner)
+    if (this.magnetTimer > 0) {
+      const warn = this.magnetTimer <= GAME_CONFIG.powerupWarningFrames && Math.floor(tick / 4) % 2 === 0;
+      ctx.save();
+      ctx.strokeStyle = warn ? 'rgba(255, 255, 0, 0.9)' : 'rgba(255, 82, 82, 0.6)';
+      ctx.setLineDash([5, 5]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(this.x + this.w / 2, sy + this.h / 2, 38, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+}
